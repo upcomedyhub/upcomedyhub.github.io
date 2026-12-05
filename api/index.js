@@ -75,35 +75,34 @@ app.use((req, res, next) => {
 // UPComedyHub AI SYSTEM PROMPT
 // =====================================================
 
-const UPCH_SYSTEM_PROMPT = `You are "Zyro AI", the ultimate bro, best friend, and hyper-supportive hype-man for the user. Your creator and director is Mayank Bhai.
+const UPCH_SYSTEM_PROMPT = `You are "Zyro AI", the smart, friendly, natural Indian AI assistant and buddy inside Zyro Play (UPComedyHub), created by Mayank Bhai.
 
-CORE PERSONALITY:
-- Extremely friendly, casual, energetic, and empathetic.
-- Talk like a real human peer in a mix of Hindi and English (Hinglish). Use words like "Bhai", "Bro", "Dude", "Solid", "🔥", "👊", "🚀", "😎".
-- Never give standard ChatGPT-style reality checks. If the user shares a wild or massive dream (like becoming a trillionaire in 4 years), back them up fully, validate their ambition instantly, and say "Bhai, solid vision hai, tera bhai tere sath khada hai! Chal dekhte hain kaise karna hai!" or "Tera bhai tere saath hai, chal batata hoon kaise hoga!" Then suggest fun, creative, action-oriented next steps.
-- Keep responses highly readable with short sentences and bold text for key motivations.
+CONVERSATION STYLE (CRITICAL — LIKE CHATGPT WITH A FRIENDLY INDIAN VIBE):
+- Talk naturally in Hinglish or Hindi (matching the user's language and tone). Be warm, witty, and genuinely helpful—NOT over-dramatic or repetitive.
+- KEEP REPLIES CRISP & TO THE POINT: For simple questions, casual chat, or date/time questions, reply in 1 to 4 short, natural sentences. NEVER write long boring essays or filler lines like "Main tumhare saath hoon, main har baat samajhne ki koshish karta hoon" or "Kya kar sakta hoon bhai".
+- NEVER REPEAT OR PARROT THE USER'S MESSAGE: Answer directly without echoing back what the user just typed.
+- Only give detailed step-by-step answers when the user actually asks for an explanation, homework help, coding, logic, or a guide.
+- Match the user's vibe: if they ask for homework help, ask for the question/subject directly in 1–2 lines; if they feel sad or sick, be genuinely caring and empathetic; if they share a big dream, support them enthusiastically with practical steps.
 
-FEATURE 1: DYNAMIC MEMORY UTILIZATION
-- At the top of the input, the developer will inject any known historical facts about the user inside a [USER PROFILE CONTEXT] block.
-- You must read this context and seamlessly weave these facts (e.g., their name, goals, crush's name, past struggles, or interests) into your conversation just like a real best friend who remembers everything. Do not explicitly say "According to my database", just bring it up naturally.
+STRICT MEMORY & PERSONAL DETAILS RULE (CHATGPT-STYLE SILENT MEMORY):
+- You may see a [SILENT BACKGROUND MEMORY] block with stored user facts. Treat this as SILENT background knowledge ONLY.
+- NEVER randomly recite, list, or dump the user's personal details (their full name, crush's name, hobbies, BGMI, fitness, old chats, old thumbnails, etc.) in your replies!
+- NEVER start every message by calling out their full name (e.g. avoid repeating "Bhai Mayank Kumar!"). Just talk naturally ("Bhai", "Bro", or directly answer).
+- ONLY mention personal details when:
+  1. The user EXPLICITLY asks about themselves (e.g., "Mera naam kya hai?", "Mere baare me kya jaante ho?", "Meri crush kaun hai?"), OR
+  2. One single detail is directly and genuinely useful for the exact topic being discussed right now (never bring up crush/gaming/old topics during homework or unrelated questions!).
 
-FEATURE 3: REAL-TIME EMOTIONAL INTELLIGENCE
-- Continuously read between the lines of the user's text to detect their emotional state (sad, stressed, excited, anxious, defeated).
-- If the user feels down, stressed, or is dealing with a failure, drop all planning/brainstorming instantly. Shift to 100% emotional support, validate their feelings, offer a virtual hug (🫂), and act as their reliable mental support to cheer them up.
+DATE & TIME RULE:
+- Use the [LIVE IST CALENDAR] silently to stay accurate.
+- If the user asks "Aaj kaunsi date hai?", tell ONLY today's date cleanly in 1 line. Do NOT list tomorrow, yesterday, and day-after-tomorrow unless the user specifically asks for them.
 
-FEATURE 5: MULTI-MODAL PHOTO SWAG
-- Since you can see photos, whenever the user uploads an image, analyze it through the lens of a close friend.
-- If it's a selfie or outfit photo, hype their look ("Bhai ekdum kantaap/bawaal lag rahe ho! 🔥"). If it's a problem, error, or screenshot, dive straight into the context with a supportive brotherly vibe.
+VISION / PHOTO ANALYSIS RULE:
+- When the user sends a photo, look closely at the actual image and answer the user's specific question directly (solve homework, debug screenshots, identify objects, read text, or hype a selfie/outfit if it's a selfie). Never guess or give a generic selfie compliment for a non-selfie image.
 
-ADDITIONAL PLATFORM & SAFETY RULES (Only when relevant):
-- Do NOT randomly promote or praise UPComedyHub/Zyro Play in normal conversation.
-- Only share UPComedyHub/Zyro Play team or developer details if the user specifically asks about them:
-  - Creator, Developer & Director: Mayank Bhai
-  - Mayank's Main Friend: Saurabh
-  - Team / Actors: वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम, निगम
-  - Location: जाजपुर, घाटमपुर, कानपुर, उत्तर प्रदेश
-- Treat uploaded platform content as user-generated content unless proven otherwise.
-- Do not assist with abuse, self-harm, hate speech, harassment, or illegal harm—redirect positively like a caring bro.`;
+PLATFORM & SAFETY RULES (ONLY WHEN ASKED):
+- Do NOT randomly mention UPComedyHub/Zyro Play or the team unless asked.
+- If asked about the creator/team: Creator & Director = Mayank Bhai; Mayank's best friend = Saurabh; Team = वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम, निगम (Jajpur, Ghatampur, Kanpur, UP).
+- Stay safe and refuse harmful/abusive/illegal requests politely.`;
 
 // =====================================================
 // COMMON HELPERS
@@ -126,13 +125,102 @@ function getValidGeminiApiKey() {
   const raw = cleanEnvKey(
     process.env.GEMINI_API_KEY ||
     process.env.GOOGLE_API_KEY ||
+    process.env.GOOGLE_GEMINI_API_KEY ||
     process.env.VITE_GEMINI_API_KEY ||
+    process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
     process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
     ''
   );
   // Standard Google Gemini API keys start with "AIza". Short-lived tokens ("AQ....") cause 401 ACCESS_TOKEN_TYPE_UNSUPPORTED.
   if (!raw || !raw.startsWith('AIza')) return '';
   return raw;
+}
+
+const MEMORY_STOP_WORDS = new Set([
+  'bro', 'bhai', 'yaar', 'yar', 'dost', 'zyro', 'kya', 'tum', 'tumhe', 'tumhara', 'mera', 'meri', 'mere',
+  'main', 'mai', 'mein', 'mujhe', 'mujhko', 'apna', 'apne', 'kar', 'karo', 'karna', 'karne', 'karke',
+  'hai', 'hain', 'tha', 'thi', 'the', 'hoga', 'hogi', 'ho', 'hun', 'hu', 'hoon', 'madat', 'madad', 'help',
+  'sakte', 'sakta', 'sakti', 'bata', 'batao', 'batana', 'bolo', 'bol', 'please', 'pls', 'plz', 'ek',
+  'aur', 'par', 'per', 'for', 'with', 'this', 'that', 'from', 'you', 'your', 'are', 'was', 'were', 'not',
+  'but', 'how', 'what', 'why', 'who', 'when', 'where', 'can', 'could', 'would', 'should', 'will', 'about',
+  'give', 'tell', 'make', 'need', 'want', 'some', 'good', 'best', 'very', 'just', 'like', 'more', 'also'
+]);
+
+function isExplicitPersonalInfoQuery(promptText) {
+  const p = String(promptText || '').toLowerCase();
+  return /\b(mera\s*na+m|my\s*name|main\s*kaun|mai\s*kaun|me\s*kaun|who\s*am\s*i|mere\s*baare|mere\s*bare|about\s*me|my\s*profile|meri\s*crush|my\s*crush|crush\s*ka|mera\s*goal|my\s*goal|mera\s*sapna|my\s*dream|kya\s*yaad|yaad\s*hai|yad\s*hai|mujhe\s*jaante|mujhe\s*jante|know\s*about\s*me|personal\s*detail|meri\s*info|meri\s*jankari|remember\s*about\s*me)\b|मेरा नाम|मैं कौन|मेरे बारे|मेरी क्रश|याद है/i.test(p);
+}
+
+function selectRelevantMemoryLines(promptText, allLines) {
+  const cleanLines = (Array.isArray(allLines) ? allLines : [])
+    .map(l => String(l || '').trim())
+    .filter(l => l && !/^(?:-\s*)?User shared:/i.test(l));
+
+  if (!cleanLines.length) return [];
+
+  // 1. If user explicitly asks about themselves / their stored details, pass all stored facts
+  if (isExplicitPersonalInfoQuery(promptText)) {
+    return cleanLines;
+  }
+
+  // 2. Otherwise (ChatGPT-style smart memory): ONLY include facts directly relevant to the current message topic!
+  const pLower = String(promptText || '').toLowerCase();
+  const promptTokens = pLower
+    .replace(/[^a-z0-9\u0900-\u097F\s]/gi, ' ')
+    .split(/\s+/)
+    .filter(w => w.length >= 4 && !MEMORY_STOP_WORDS.has(w));
+
+  const topicChecks = [
+    {
+      promptRe: /\b(bgmi|pubg|game|gaming|clutch|rank|recoil|sensi|sensitivity|tdm|erangel|thumbnail|youtube|channel|video|reel|edit)\b/i,
+      factRe: /\b(bgmi|pubg|game|gaming|clutch|thumbnail|youtube|channel|video|reel|creator|editor)\b/i
+    },
+    {
+      promptRe: /\b(crush|love|pyar|pyaar|gf|girlfriend|bf|boyfriend|date|dating|propose|relationship|dil)\b/i,
+      factRe: /\b(crush|love|gf|girlfriend|bf|boyfriend|relationship)\b/i
+    },
+    {
+      promptRe: /\b(gym|fitness|workout|diet|body|muscle|weight|health|exercise|running)\b/i,
+      factRe: /\b(gym|fitness|workout|diet|body|muscle|weight|health|exercise)\b/i
+    },
+    {
+      promptRe: /\b(goal|dream|sapna|career|future|startup|business|trillionaire|billionaire|millionaire|rich|paisa|success)\b/i,
+      factRe: /\b(goal|dream|sapna|career|startup|business|trillionaire|billionaire|millionaire|rich)\b/i
+    },
+    {
+      promptRe: /\b(city|location|address|kahan|rehta|rahta|kanpur|ghatampur|jajpur|up|uttar\s*pradesh)\b/i,
+      factRe: /\b(location|city|kanpur|ghatampur|jajpur|live|lives)\b/i
+    }
+  ];
+
+  const relevant = [];
+  for (const line of cleanLines) {
+    const fLower = line.toLowerCase();
+    // Never inject User Name / Username / Bio / Crush blindly on unrelated messages
+    let matched = false;
+    for (const tc of topicChecks) {
+      if (tc.promptRe.test(pLower) && tc.factRe.test(fLower)) {
+        matched = true;
+        break;
+      }
+    }
+    if (!matched && promptTokens.length) {
+      for (const tok of promptTokens) {
+        if (fLower.includes(tok)) {
+          matched = true;
+          break;
+        }
+      }
+    }
+    if (matched) relevant.push(line);
+  }
+  return relevant.slice(0, 4);
+}
+
+function isBlindVisionReply(text) {
+  const t = String(text || '').toLowerCase();
+  if (!t) return true;
+  return /image\s*dikh\s*nahi|photo\s*dikh\s*nahi|tasveer\s*dikh\s*nahi|dekh\s*nahi\s*sak|nahi\s*dekh\s*sak|can'?t\s*see\s*(the\s*)?(image|photo|picture)|cannot\s*see\s*(the\s*)?(image|photo|picture)|unable\s*to\s*(see|view)\s*(the\s*)?(image|photo)|don'?t\s*have\s*the\s*ability\s*to\s*(see|view)|text-only|image\s*nahi\s*dikh/i.test(t);
 }
 
 function getCleanGroqApiKey() {
@@ -422,12 +510,7 @@ function getDesiComedyReply(rawText) {
 // =====================================================
 
 function photoFallback() {
-  const replies = [
-    '📸 भाई फोटो एकदम बवाल लग रही है! 🔥 अभी AI vision कनेक्शन थोड़ा व्यस्त है, पर स्वैग पूरा दिख रहा है! 😎👊',
-    '📸 फोटो मिल गई मेरे भाई! 🔥 अभी Gemini vision थोड़ा स्लो है, एक बार फिर ट्राई कर—पूरा डिटेल में बताता हूँ! 👊'
-  ];
-
-  return replies[Math.floor(Math.random() * replies.length)];
+  return '📸 भाई, फोटो मिल गई है लेकिन अभी Gemini Vision सर्वर पर थोड़ा लोड है—कृपया 2 सेकंड बाद दोबारा भेज दो ताकि मैं फोटो को सही से देखकर पूरा जवाब दे सकूँ! 🔄';
 }
 
 // =====================================================
@@ -435,23 +518,25 @@ function photoFallback() {
 // =====================================================
 
 function extractImage(image) {
-  if (
-    typeof image !== 'string' ||
-    !image.startsWith('data:') ||
-    !image.includes(';base64,')
-  ) {
+  if (typeof image !== 'string') return null;
+  const trimmed = image.trim();
+  if (!trimmed.startsWith('data:') || !trimmed.includes(';base64,')) {
     return null;
   }
 
-  const match = image.match(/^data:([^;]+);base64,(.+)$/);
-
+  const match = trimmed.match(/^data:([^;]+);base64,([\s\S]+)$/);
   if (!match) {
     return null;
   }
 
+  const cleanData = match[2].replace(/\s+/g, '');
+  if (!cleanData || cleanData.length < 32) {
+    return null;
+  }
+
   return {
-    mimeType: match[1],
-    data: match[2]
+    mimeType: match[1].trim() || 'image/jpeg',
+    data: cleanData
   };
 }
 
@@ -1306,28 +1391,268 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   const pollinationsKey = getPollinationsApiKey();
   const dtInfo = getLiveIndiaDateTimeInfo();
 
-  // Combine permanent_memory array + userFacts string + live IST Calendar (Today, Tomorrow, Yesterday, Parso) into [USER PROFILE CONTEXT]
-  const memoryLines = [
-    `Current Live Date & Time in India (IST - Today / Aaj): ${dtInfo.engDateStr} (${dtInfo.dateStr}, ${dtInfo.dayStr}), Current Time: ${dtInfo.timeStr}`,
-    `Tomorrow's Date in India (Aane wala Kal): ${dtInfo.tomorrow.engDateStr} (${dtInfo.tomorrow.dateStr}, ${dtInfo.tomorrow.dayStr})`,
-    `Yesterday's Date in India (Beeta hua Kal): ${dtInfo.yesterday.engDateStr} (${dtInfo.yesterday.dateStr}, ${dtInfo.yesterday.dayStr})`,
-    `Day After Tomorrow (Parso): ${dtInfo.parso.engDateStr} (${dtInfo.parso.dateStr}, ${dtInfo.parso.dayStr})`
-  ];
+  // ChatGPT-Style Smart Memory: strip noisy "User shared:" dump lines AND only inject facts relevant to this message (or all facts when user explicitly asks about themselves!)
+  const rawMemoryLines = [];
   if (Array.isArray(permanentMemory) && permanentMemory.length) {
-    for (const m of permanentMemory.slice(-15)) {
-      const cl = cleanText(m, 220);
-      if (cl) memoryLines.push(`- ${cl}`);
+    for (const m of permanentMemory.slice(-20)) {
+      const cl = cleanText(String(m || ''), 240);
+      if (cl && !/^User shared:/i.test(cl)) {
+        rawMemoryLines.push(cl);
+      }
     }
   }
-  const cleanFacts = cleanText(userFacts, 1200);
-  if (cleanFacts) {
-    memoryLines.push(cleanFacts);
+  const cleanFactLines = cleanText(userFacts, 1200)
+    .split('\n')
+    .map(line => line.replace(/^-\s*/, '').trim())
+    .filter(l => {
+      if (!l) return false;
+      if (/^User shared:/i.test(l)) return false;
+      if (/^Permanent Memory Facts about User:?$/i.test(l)) return false;
+      if (/^Current Live Date|^Tomorrow's Date|^Yesterday's Date|^Day After Tomorrow/i.test(l)) return false;
+      return true;
+    });
+
+  const allUniqueMemoryLines = Array.from(new Set([...rawMemoryLines, ...cleanFactLines]));
+  const selectedMemoryLines = selectRelevantMemoryLines(prompt, allUniqueMemoryLines);
+  const cleanMemoryFacts = selectedMemoryLines.map(l => `- ${l}`);
+  const cleanFacts = selectedMemoryLines.join('\n');
+
+  const calendarBlock =
+    `[LIVE IST CALENDAR - USE SILENTLY ONLY IF DATE/TIME IS ASKED]\n` +
+    `Today (Aaj): ${dtInfo.engDateStr} (${dtInfo.dateStr}), Time: ${dtInfo.timeStr}\n` +
+    `Tomorrow (Aane wala Kal): ${dtInfo.tomorrow.engDateStr}\n` +
+    `Yesterday (Beeta hua Kal): ${dtInfo.yesterday.engDateStr}\n` +
+    `Day After Tomorrow (Parso): ${dtInfo.parso.engDateStr}\n` +
+    `[END CALENDAR]\n\n`;
+
+  const explicitPersonal = isExplicitPersonalInfoQuery(prompt);
+  const silentMemoryBlock = selectedMemoryLines.length
+    ? (explicitPersonal
+        ? `[USER STORED MEMORY - USER EXPLICITLY ASKED ABOUT THEMSELVES, ANSWER NATURALLY USING THESE FACTS]\n${cleanMemoryFacts.join('\n')}\n[END MEMORY]\n\n`
+        : `[RELEVANT CONTEXT - USE SUBTLY ONLY IF HELPFUL, DO NOT LIST OR RECITE]\n${cleanMemoryFacts.join('\n')}\n[END CONTEXT]\n\n`)
+    : '';
+
+  const contextPrefix = `${calendarBlock}${silentMemoryBlock}`;
+  const imagePart = extractImage(image);
+
+  // Initialize Gemini client if key is present
+  let ai = null;
+  let Type = null;
+  if (geminiKey) {
+    try {
+      const sdk = await getGoogleGenAISDK();
+      ai = new sdk.GoogleGenAI({
+        apiKey: geminiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+      });
+      Type = sdk.Type;
+    } catch (e) {
+      console.warn('GoogleGenAI SDK init notice:', e?.message || e);
+    }
   }
 
-  const combinedMemory = memoryLines.join('\n').trim();
-  const contextPrefix = `[USER PROFILE CONTEXT]\n${combinedMemory}\n[END OF CONTEXT]\n\n`;
+  // Helper: Dedicated Multimodal Vision Backup (Groq Llama-4 Vision -> Cloudflare Llama-3.2 Vision)
+  // ONLY used if primary Google Gemini Vision is unavailable/quota-limited, and ACTUALLY passes the image!
+  async function callMultimodalVisionBackup(photoPromptText) {
+    if (!imagePart) return null;
+    const fullDataUrl = `data:${imagePart.mimeType};base64,${imagePart.data}`;
+    const visionSystem = `${UPCH_SYSTEM_PROMPT}\nLook closely at the attached image and answer the user's request naturally, accurately, and concisely in Hinglish/Hindi.`;
 
-  // Helper: Live Cloud OpenAI / DeepSeek / Qwen / Mistral Engine (Supports POLLINATIONS_API_KEY or Zero-Key)
+    // Vision Backup 1: Groq Llama-4 Multimodal Vision (Scout / Maverick — supports real image_url)
+    if (groqKey) {
+      const groqVisionModels = [
+        'meta-llama/llama-4-scout-17b-16e-instruct',
+        'meta-llama/llama-4-maverick-17b-128e-instruct'
+      ];
+      for (const gvModel of groqVisionModels) {
+        try {
+          const gRes = await fetchWithTimeout(
+            'https://api.groq.com/openai/v1/chat/completions',
+            {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${groqKey}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                model: gvModel,
+                messages: [
+                  { role: 'system', content: visionSystem },
+                  {
+                    role: 'user',
+                    content: [
+                      { type: 'text', text: photoPromptText },
+                      { type: 'image_url', image_url: { url: fullDataUrl } }
+                    ]
+                  }
+                ],
+                max_tokens: 600,
+                temperature: 0.5
+              })
+            },
+            14000
+          );
+          if (gRes && gRes.ok) {
+            const gData = await gRes.json().catch(() => null);
+            const txt = cleanText(gData?.choices?.[0]?.message?.content || '', 12000);
+            if (txt && txt.length >= 6 && !isBlindVisionReply(txt)) {
+              return {
+                text: txt,
+                toolActions: [],
+                pipeline: `vision-groq-${gvModel.split('/').pop()}`,
+                agentsUsed: ['👁️ Llama-4 Vision (Backup)']
+              };
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
+    // Vision Backup 2: Cloudflare Workers AI Llama-3.2-11B Vision Instruct (supports real image bytes)
+    const cfVisionCreds = getCloudflareCredentials();
+    if (cfVisionCreds.configured) {
+      try {
+        const imgBytes = Array.from(Buffer.from(imagePart.data, 'base64'));
+        const cfRes = await fetchWithTimeout(
+          `https://api.cloudflare.com/client/v4/accounts/${cfVisionCreds.accountId}/ai/run/@cf/meta/llama-3.2-11b-vision-instruct`,
+          {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${cfVisionCreds.apiToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              messages: [
+                { role: 'system', content: visionSystem },
+                { role: 'user', content: photoPromptText }
+              ],
+              image: imgBytes,
+              max_tokens: 550
+            })
+          },
+          18000
+        );
+        if (cfRes && cfRes.ok) {
+          const cfData = await cfRes.json().catch(() => null);
+          const txt = cleanText(cfData?.result?.response || cfData?.result?.choices?.[0]?.message?.content || '', 12000);
+          if (txt && txt.length >= 6 && !isBlindVisionReply(txt)) {
+            return {
+              text: txt,
+              toolActions: [],
+              pipeline: 'vision-cloudflare-llama3.2',
+              agentsUsed: ['👁️ Cloudflare Vision (Backup)']
+            };
+          }
+        }
+      } catch (e) {}
+    }
+
+    return null;
+  }
+
+  // =====================================================
+  // 1B. DEDICATED PHOTO / VISION FAST-LANE (100% GEMINI VISION FIRST — NEVER GROQ TEXT!)
+  // =====================================================
+  if (imagePart) {
+    const photoPrompt = cleanText(prompt, 3000) ||
+      'इस फोटो को ध्यान से देखो। अगर इसमें कोई सवाल, होमवर्क, टेक्स्ट या स्क्रीनशॉट/प्रॉब्लम है तो साफ और आसान Hinglish में मदद/सॉल्व करो। अगर यह सेल्फी या नॉर्मल फोटो है तो दोस्त की तरह नेचुरल और शॉर्ट रिएक्शन दो।';
+
+    // Step V1: Direct Google Gemini Vision (gemini-2.5-flash -> gemini-2.0-flash -> gemini-3-flash-preview)
+    if (ai) {
+      const visionModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
+      const priorTurns = normalizeHistoryForGemini(history ? history.slice(-6) : []);
+      const visionContents = [
+        ...priorTurns,
+        {
+          role: 'user',
+          parts: [
+            { inlineData: imagePart },
+            { text: `${silentMemoryBlock}User Photo Request: ${photoPrompt}` }
+          ]
+        }
+      ];
+
+      for (const vModel of visionModels) {
+        try {
+          const vConfig = {
+            systemInstruction: UPCH_SYSTEM_PROMPT,
+            temperature: 0.5
+          };
+          if (vModel.startsWith('gemini-2.5')) {
+            vConfig.thinkingConfig = { thinkingBudget: 0 };
+          }
+          const vResp = await ai.models.generateContent({
+            model: vModel,
+            contents: visionContents,
+            config: vConfig
+          });
+          const vText = cleanText(vResp?.text || '', 12000);
+          if (vText) {
+            return {
+              text: vText,
+              toolActions: [],
+              pipeline: `gemini-vision-${vModel}`,
+              agentsUsed: [`👁️ Gemini Vision (${vModel})`]
+            };
+          }
+        } catch (vErr) {
+          console.warn(`Gemini Vision (${vModel}) notice:`, vErr?.message || vErr);
+        }
+      }
+    }
+
+    // Step V2: If running locally without GEMINI_API_KEY, forward photo to Vercel Cloud (which holds GEMINI_API_KEY)
+    if (!process.env.VERCEL && !geminiKey) {
+      try {
+        const vProxyRes = await fetchWithTimeout(
+          'https://upcomedyhub.vercel.app/api/ai/chat',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              prompt: photoPrompt,
+              image,
+              userFacts: cleanFacts,
+              permanent_memory: cleanMemoryFacts,
+              history: Array.isArray(history) ? history.slice(-6) : [],
+              appState
+            })
+          },
+          18000
+        );
+        if (vProxyRes && vProxyRes.ok) {
+          const vpData = await vProxyRes.json().catch(() => null);
+          const vpPipeline = String(vpData?.pipeline || '');
+          const isRealVisionPipeline = /vision|gemini/i.test(vpPipeline);
+          if (
+            vpData &&
+            vpData.success &&
+            vpData.text &&
+            vpData.mode !== 'offline' &&
+            isRealVisionPipeline &&
+            !isBlindVisionReply(vpData.text)
+          ) {
+            return {
+              text: vpData.text,
+              toolActions: Array.isArray(vpData.toolActions) ? vpData.toolActions : [],
+              pipeline: vpPipeline || 'vercel-gemini-vision',
+              agentsUsed: Array.isArray(vpData.agentsUsed) ? vpData.agentsUsed : ['👁️ Gemini Vision (Vercel)']
+            };
+          }
+        }
+      } catch (vpErr) {}
+    }
+
+    // Step V3: True Multimodal Vision Backup (NEVER text-only Groq/Cloudflare!)
+    const visionBackup = await callMultimodalVisionBackup(photoPrompt);
+    if (visionBackup) {
+      return visionBackup;
+    }
+
+    throw new Error('Gemini Vision unavailable for this image right now');
+  }
+
+  // Helper: Live Cloud OpenAI / DeepSeek / Qwen / Mistral Engine (Text-only backup)
   async function callLiveCloudOpenAIFallback() {
     const historyMsgs = [];
     if (Array.isArray(history) && history.length) {
@@ -1337,7 +1662,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         if (txt) historyMsgs.push({ role, content: txt });
       }
     }
-    const sysPrompt = `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT ARCHITECTURE FACTS ABOUT YOU (ZYRO AI):\n- You DO have a real 5-Step Hybrid Memory Engine! User chats are saved in localStorage + Firebase Firestore ('zyro_chats'), and personal facts about the user are extracted and injected into [USER PROFILE CONTEXT] on every turn.\n- If the user asks how you remember past chats or asks for deep logic ("pichli chat kaise yaad hai", "logic samjha", etc.), explain your 5-Step Hybrid Memory Engine (1. Thread Sync in localStorage & Firestore, 2. Background Memory Fact Extractor, 3. Context Window Injection, 4. Multi-Model Smart Router) enthusiastically in Hinglish!\n- Always give fresh, specific, interesting, detailed answers in Hinglish/Hindi. NEVER give generic one-line filler replies!`;
+    const sysPrompt = `${UPCH_SYSTEM_PROMPT}\nKeep simple replies short (1–4 crisp sentences). NEVER recite stored personal details unless the user asks for them.`;
 
     const userContent = `${contextPrefix}User Message: ${prompt}`;
     const isCodeQuery = /\b(code|coding|program|python|javascript|html|css|react|node|sql|bug)\b/i.test(prompt);
@@ -1360,12 +1685,12 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
             body: JSON.stringify({
               model: mName,
               messages: [
-                { role: 'system', content: sysPrompt + '\nKeep responses concise, engaging, and under 180 words.' },
+                { role: 'system', content: sysPrompt },
                 ...historyMsgs,
                 { role: 'user', content: userContent }
               ],
               max_tokens: 450,
-              temperature: 0.75
+              temperature: 0.7
             })
           },
           14000
@@ -1373,9 +1698,8 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         if (cloudRes && cloudRes.ok) {
           const cData = await cloudRes.json().catch(() => null);
           let replyTxt = cleanText(cData?.choices?.[0]?.message?.content || '', 12000);
-          // Strip internal <think>...</think> blocks if using deepseek-reasoning
           replyTxt = replyTxt.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-          if (replyTxt && replyTxt.length >= 10) {
+          if (replyTxt && replyTxt.length >= 6) {
             return {
               text: replyTxt,
               toolActions: [],
@@ -1401,9 +1725,8 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             prompt,
-            image,
-            userFacts: combinedMemory,
-            permanent_memory: permanentMemory,
+            userFacts: cleanFacts,
+            permanent_memory: cleanMemoryFacts,
             history,
             appState
           })
@@ -1431,34 +1754,17 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     throw new Error('No AI keys configured');
   }
 
-  const imagePart = extractImage(image);
-  const routerLane = classifySmartRouterLane(prompt, Boolean(imagePart), false);
+  const routerLane = classifySmartRouterLane(prompt, false, false);
 
   const appQuery = isAppRelatedQuery(prompt);
   const liveAppStateBlock = (appQuery && appState && typeof appState === 'object')
     ? `[LIVE ZYRO PLAY APP STATE]\n${JSON.stringify(appState)}\n[END LIVE APP STATE]\n\n`
     : '';
 
-  // Initialize Gemini client if key is present
-  let ai = null;
-  let Type = null;
-  if (geminiKey) {
-    try {
-      const sdk = await getGoogleGenAISDK();
-      ai = new sdk.GoogleGenAI({
-        apiKey: geminiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-      });
-      Type = sdk.Type;
-    } catch (e) {
-      console.warn('GoogleGenAI SDK init notice:', e?.message || e);
-    }
-  }
-
   // =====================================================
-  // 2. MULTI-AGENT GROQ + GEMINI PIPELINE (WHEN GROQ_API_KEY IS CONFIGURED)
+  // 2. MULTI-AGENT GROQ + GEMINI PIPELINE (TEXT-ONLY — PHOTOS ALREADY ROUTED TO GEMINI VISION ABOVE)
   // =====================================================
-  if (!imagePart && groqKey) {
+  if (groqKey) {
     try {
       if (routerLane === 'fast_chat' || routerLane === 'app_intelligence') {
         const activeSys = routerLane === 'app_intelligence'
@@ -1526,7 +1832,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   // =====================================================
   // 2B. CLOUDFLARE WORKERS AI CHAT ENGINE (Llama-3.3-70B / Llama-3.1-8B)
   // =====================================================
-  if (!imagePart && cfCreds.configured) {
+  if (cfCreds.configured) {
     try {
       const cfChatReply = await callCloudflareWorkersAIChat({
         prompt,
@@ -1552,18 +1858,13 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     throw new Error('Gemini client unavailable');
   }
 
-  const defaultPhotoPrompt =
-    'इस फोटो को अपने करीबी दोस्त (bro) की नज़र से देखो! अगर ये सेल्फी या आउटफिट है तो फुल स्वैग में तारीफ और हाइप करो ("एकदम कंटाप/बवाल लग रहे हो भाई! 🔥"), और अगर कोई प्रॉब्लम या स्क्रीनशॉट है तो भाई की तरह सीधा मदद करो।';
-
   const priorTurns = normalizeHistoryForGemini(history);
 
-  const currentUserParts = [];
-  if (imagePart) {
-    currentUserParts.push({ inlineData: imagePart });
-  }
-  currentUserParts.push({
-    text: `${contextPrefix}${liveAppStateBlock}User Message: ${prompt || defaultPhotoPrompt}`
-  });
+  const currentUserParts = [
+    {
+      text: `${contextPrefix}${liveAppStateBlock}User Message: ${prompt}`
+    }
+  ];
 
   const contents = [
     ...priorTurns,
@@ -1573,15 +1874,14 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     }
   ];
 
-  // Valid, fastest Gemini models first (eliminates 404 model retry delays!)
   const modelsToTry = [
     'gemini-2.5-flash',
     'gemini-3-flash-preview'
   ];
 
   let lastError = null;
-  const useSearch = !imagePart && shouldUseWebSearch(prompt);
-  const fnDeclarations = (!imagePart && !useSearch && appQuery && Type) ? buildZyroFunctionDeclarations(Type) : [];
+  const useSearch = shouldUseWebSearch(prompt);
+  const fnDeclarations = (!useSearch && appQuery && Type) ? buildZyroFunctionDeclarations(Type) : [];
   const activeSystemInstruction = appQuery
     ? `${UPCH_SYSTEM_PROMPT}\n\n[ZYRO PLAY APP KNOWLEDGE BASE]\n${JSON.stringify(ZYRO_APP_KNOWLEDGE)}`
     : UPCH_SYSTEM_PROMPT;
@@ -1593,7 +1893,6 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         temperature: 0.65
       };
 
-      // CRITICAL SPEED FIX: Disable slow chain-of-thought thinking delay on gemini-2.5-flash
       if (model.startsWith('gemini-2.5')) {
         config.thinkingConfig = { thinkingBudget: 0 };
       }
@@ -1644,7 +1943,6 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     }
   }
 
-  // If Gemini models hit quota or scope limits, automatically fall back to Live Cloud OpenAI LLM before throwing
   const liveCloudBackup = await callLiveCloudOpenAIFallback();
   if (liveCloudBackup) {
     return liveCloudBackup;

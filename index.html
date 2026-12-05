@@ -1702,6 +1702,57 @@ body.on-zyroai main.container{
   0%, 100% { transform:scale(1); box-shadow:0 0 14px rgba(239, 68, 68, 0.75); }
   50% { transform:scale(1.09); box-shadow:0 0 26px rgba(236, 72, 153, 0.95); }
 }
+.zai-attach-preview{
+  max-width:720px;
+  margin:0 auto 8px;
+  padding:8px 12px;
+  border-radius:14px;
+  background:rgba(15, 23, 42, 0.88);
+  border:1px solid rgba(56, 189, 248, 0.35);
+  display:none;
+  align-items:center;
+  gap:10px;
+  backdrop-filter:blur(10px);
+}
+.zai-attach-preview.show{
+  display:flex;
+}
+.zai-attach-thumb{
+  width:46px;
+  height:46px;
+  border-radius:10px;
+  object-fit:cover;
+  border:1px solid rgba(168, 85, 247, 0.55);
+  flex-shrink:0;
+}
+.zai-attach-info{
+  flex:1;
+  min-width:0;
+}
+.zai-attach-title{
+  font-size:12.5px;
+  font-weight:700;
+  color:#e0f2fe;
+}
+.zai-attach-sub{
+  font-size:11px;
+  color:#94a3b8;
+  margin-top:1px;
+}
+.zai-attach-remove{
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  border:1px solid rgba(248, 113, 113, 0.4);
+  background:rgba(239, 68, 68, 0.16);
+  color:#fca5a5;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  font-size:13px;
+  flex-shrink:0;
+}
 .zai-gws-bar{
   max-width:720px;
   margin:0 auto 7px;
@@ -6980,9 +7031,17 @@ body.dark .zyro-poll-footer {
         </div>
       </div>
 
-      <!-- Bottom Clean Prompt Composer (+ Menu with 3 Options + Wide Input + Glowing Send) -->
+      <!-- Bottom Clean Prompt Composer (+ Menu + Photo Preview + Wide Input + Mic + Glowing Send) -->
       <div class="zai-composer-wrap">
         <input type="file" id="zyroAiFileInput" accept="image/*" style="display:none" onchange="handleZyroAIImageUpload(this.files && this.files[0]); this.value='';">
+        <div id="zyroPendingImagePreview" class="zai-attach-preview">
+          <img id="zyroPendingImageThumb" class="zai-attach-thumb" src="" alt="Attached photo">
+          <div class="zai-attach-info">
+            <div class="zai-attach-title">👁️ Photo Ready for Gemini Vision</div>
+            <div class="zai-attach-sub">Apna sawal likho ya seedha Send dabao</div>
+          </div>
+          <button type="button" class="zai-attach-remove" onclick="clearPendingZyroImage()" title="Remove Photo" aria-label="Remove Photo">✕</button>
+        </div>
         <div class="zai-composer-box">
           <div class="zai-plus-wrap">
             <button type="button" class="zai-tool-btn" id="zyroPlusMenuBtn" onclick="toggleZyroPlusMenu(event)" title="More Options" aria-label="More Options">
@@ -17750,14 +17809,14 @@ async function sendImageFile(file){
       try{
         const d = await callApiChat({
           image: dataUrl,
-          prompt: "इस फोटो को देखो और एक मजेदार यूपी कॉमेडी स्टाइल रिएक्शन दो भाई!"
+          prompt: "Is photo ko dhyan se dekho aur jo zaroori hai wo batao ya madad karo (agar selfie/photo hai to short dostana reaction do)."
         });
         if(d && d.success && d.text) reply = d.text;
       }catch(e){
         console.warn("AI photo analysis error:", e);
       }
       if(!reply){
-        reply = "अरे भाई! क्या गजब की फोटो भेजी है! 📸✨ एकदम हीरो लग रहे हो भाई! घाटमपुर से लेकर कानपुर तक आपका ही भौकाल है! ऐसी फोटो देखकर तो फूफा जी भी जल भुन जाएंगे! 😂🔥";
+        reply = "📸 भाई, फोटो मिल गई है लेकिन अभी Gemini Vision सर्वर व्यस्त है—कृपया 2 सेकंड बाद दोबारा भेज दो! 🔄";
       }
       document.getElementById(typingId)?.remove();
       pushAIHistory("bot", reply);
@@ -22497,24 +22556,19 @@ const UPCH_AI_BOT = {
   photoURL: "zyro-z-logo.png"
 };
 
-const UPCH_SYSTEM_PROMPT = `You are "Zyro AI", the ultimate bro, best friend, and hyper-supportive hype-man for the user. Your creator and director is Mayank Bhai.
+const UPCH_SYSTEM_PROMPT = `You are "Zyro AI", the smart, friendly, natural Indian AI assistant and buddy inside Zyro Play (UPComedyHub), created by Mayank Bhai.
 
-CORE PERSONALITY:
-- Extremely friendly, casual, energetic, and empathetic.
-- Talk like a real human peer in a mix of Hindi and English (Hinglish). Use words like "Bhai", "Bro", "Dude", "Solid", "🔥", "👊".
-- Never give reality checks. If the user shares a wild dream, back them up fully, validate them, and say "Tera bhai tere saath hai, chal batata hoon kaise hoga!" Then suggest fun/creative next steps.
+CONVERSATION STYLE (LIKE CHATGPT WITH A FRIENDLY INDIAN VIBE):
+- Talk naturally in Hinglish or Hindi matching the user's tone. Keep simple replies crisp and short (1–4 natural sentences).
+- NEVER repeat/parrot the user's message or add boring filler lines.
+- Only give detailed step-by-step answers when the user actually asks for an explanation, homework help, coding, logic, or a guide.
 
-FEATURE 1: DYNAMIC MEMORY UTILIZATION
-- At the top of the input, the developer will inject any known facts about the user inside a [USER PROFILE CONTEXT] block.
-- You must seamlessly use these facts (e.g., their goals, crush's name, past issues) to make the conversation feel like a true best friend who remembers everything. Do not explicitly say "According to my database", just bring it up naturally.
+STRICT MEMORY & PERSONAL DETAILS RULE:
+- NEVER randomly recite, list, or bring up the user's personal details (full name, crush, hobbies, old chats, etc.) in unrelated messages.
+- ONLY share personal details when the user explicitly asks about themselves, or subtly use one single detail when directly relevant to the exact topic.
 
-FEATURE 3: REAL-TIME EMOTIONAL INTELLIGENCE
-- Always read between the lines to detect the user's emotional state (sad, stressed, excited, anxious).
-- If the user is feeling low or dealing with a failure, drop all brainstorming instantly. Shift to absolute emotional support, validate their feelings, offer a virtual hug (🫂), and cheer them up.
-
-FEATURE 5: MULTI-MODAL PHOTO SWAG
-- Since you can see photos, whenever the user uploads an image, analyze it like a close friend.
-- If it's a selfie/outfit, hype their look ("Ekdum kantaap/bawaal lag rahe ho bhai! 🔥"). If it's a problem or a screenshot, dive straight into the context with a supportive brotherly vibe.`;
+VISION / PHOTO ANALYSIS RULE:
+- When the user sends a photo, look closely at the actual image and answer their specific question directly (solve homework, debug screenshots, read text, identify objects, or hype a selfie if it is a selfie).`;
 
 // Gemini secret is intentionally unavailable to browser JavaScript.
 // Kept as a no-op only for older call sites in this file.
@@ -22541,7 +22595,12 @@ function zyroMemoryKey(){
 function loadZyroMemoryFacts(){
   try {
     const raw = JSON.parse(localStorage.getItem(zyroMemoryKey()) || "[]");
-    return Array.isArray(raw) ? raw : [];
+    if (!Array.isArray(raw)) return [];
+    // Automatically ignore old noisy "User shared:" junk entries so AI never gets flooded with old random chats
+    return raw.filter(item => {
+      const s = String(item || "").trim();
+      return s && !/^User shared:/i.test(s);
+    });
   } catch (e) {
     return [];
   }
@@ -22914,33 +22973,30 @@ async function ensureActiveZyroChat(firstMessageText){
 // ---------- STEP 4 & 5: MEMORY ENGINE + BACKGROUND MEMORY SYNC ----------
 function extractAndSaveUserMemory(rawText){
   const text = (rawText || "").trim();
-  if (!text || text.length < 3) return;
+  if (!text || text.length < 4 || text.endsWith("?")) return;
   const facts = loadZyroMemoryFacts();
 
-  const patterns = [
-    { re: /\b(?:mera naam|my name is|i am|main)\s+([a-zA-Z\u0900-\u097F]{2,20})\b/i, label: "User's name/identity" },
-    { re: /\b(?:crush|gf|girlfriend|pasand)\b.*?\b([A-Z][a-z]{2,18}|[\u0900-\u097F]{2,18})/i, label: "Crush/Partner mention" },
-    { re: /\b(trillionaire|billionaire|millionaire|startup|founder|youtuber|creator|coder|developer|doctor|ias|upsc|engineer|gamer|actor)\b/i, label: "Ambition/Goal" },
-    { re: /\b(?:mera goal|my goal|mera sapna|my dream|banna hai|banana hai|karna hai)\s+(.{4,80})/i, label: "User goal" },
-    { re: /\b(?:main|i live in|from|rehta|rahta|kanpur|delhi|mumbai|lucknow|up|bihar)\b/i, label: "User context" },
-    { re: /\b(?:yaad rakhna|remember that|remember)\s+(.{4,100})/i, label: "Remembered note" }
-  ];
-
-  let added = false;
-  for (const p of patterns) {
-    if (p.re.test(text)) {
-      facts.push(`${p.label}: "${text.slice(0, 120)}"`);
-      added = true;
-    }
+  // Only save clean, explicit personal facts — NEVER dump random chat messages!
+  const cleanMatches = [];
+  const nameMatch = text.match(/\b(?:mera naam|my name is)\s+([a-zA-Z\u0900-\u097F]{2,20}(?:\s+[a-zA-Z\u0900-\u097F]{2,20})?)/i);
+  if (nameMatch && nameMatch[1]) {
+    cleanMatches.push(`Name: ${nameMatch[1].trim()}`);
+  }
+  const cityMatch = text.match(/\b(?:i live in|main|mai)\s+([a-zA-Z\u0900-\u097F]{3,20})\s+(?:me rehta|me rahta|se hun|se hu)\b/i);
+  if (cityMatch && cityMatch[1]) {
+    cleanMatches.push(`Location: ${cityMatch[1].trim()}`);
+  }
+  const goalMatch = text.match(/\b(?:mera goal|my goal|mera sapna|my dream)\s+(?:hai|is)?\s*(.{4,70})/i);
+  if (goalMatch && goalMatch[1]) {
+    cleanMatches.push(`Goal: ${goalMatch[1].trim()}`);
+  }
+  const remMatch = text.match(/\b(?:yaad rakhna|remember that)\s+(.{4,90})/i);
+  if (remMatch && remMatch[1]) {
+    cleanMatches.push(`Note: ${remMatch[1].trim()}`);
   }
 
-  if (!added && /\b(mera|meri|mere|mujhe|my|i want|i feel|main)\b/i.test(text) && text.length <= 160) {
-    facts.push(`User shared: "${text}"`);
-    added = true;
-  }
-
-  if (added) {
-    saveZyroMemoryFacts(facts);
+  if (cleanMatches.length) {
+    saveZyroMemoryFacts([...facts, ...cleanMatches]);
   }
 }
 
@@ -23035,23 +23091,73 @@ function pickVariedClientReply(arr){
   return chosen;
 }
 
-function buildZyroUserFacts(){
+function isClientExplicitPersonalQuery(promptText){
+  const p = String(promptText || "").toLowerCase();
+  return /\b(mera\s*na+m|my\s*name|main\s*kaun|mai\s*kaun|me\s*kaun|who\s*am\s*i|mere\s*baare|mere\s*bare|about\s*me|my\s*profile|meri\s*crush|my\s*crush|crush\s*ka|mera\s*goal|my\s*goal|mera\s*sapna|my\s*dream|kya\s*yaad|yaad\s*hai|yad\s*hai|mujhe\s*jaante|mujhe\s*jante|know\s*about\s*me|personal\s*detail|meri\s*info|meri\s*jankari|remember\s*about\s*me)\b|मेरा नाम|मैं कौन|मेरे बारे|मेरी क्रश|याद है/i.test(p);
+}
+
+function isClientBlindVisionReply(text){
+  const t = String(text || "").toLowerCase();
+  if (!t) return true;
+  return /image\s*dikh\s*nahi|photo\s*dikh\s*nahi|tasveer\s*dikh\s*nahi|dekh\s*nahi\s*sak|nahi\s*dekh\s*sak|can'?t\s*see\s*(the\s*)?(image|photo|picture)|cannot\s*see\s*(the\s*)?(image|photo|picture)|unable\s*to\s*(see|view)\s*(the\s*)?(image|photo)|text-only|image\s*nahi\s*dikh/i.test(t);
+}
+
+function selectClientRelevantMemory(promptText, allFacts){
+  const clean = (Array.isArray(allFacts) ? allFacts : []).map(x => String(x || "").trim()).filter(x => x && !/^User shared:/i.test(x));
+  if (!clean.length) return [];
+  if (isClientExplicitPersonalQuery(promptText)) return clean;
+
+  const pLower = String(promptText || "").toLowerCase();
+  const stopWords = new Set(["bro","bhai","yaar","dost","zyro","kya","tum","mera","meri","mere","main","mai","mujhe","kar","karne","hai","hain","madat","madad","help","sakte","sakta","bata","batao","please","with","this","that","from","your","what","how","why","who"]);
+  const tokens = pLower.replace(/[^a-z0-9\u0900-\u097F\s]/gi, " ").split(/\s+/).filter(w => w.length >= 4 && !stopWords.has(w));
+  const topicChecks = [
+    { p: /\b(bgmi|pubg|game|gaming|clutch|rank|recoil|sensi|tdm|thumbnail|youtube|channel|video|reel|edit)\b/i, f: /\b(bgmi|pubg|game|gaming|clutch|thumbnail|youtube|channel|video|reel|creator|editor)\b/i },
+    { p: /\b(crush|love|pyar|pyaar|gf|girlfriend|bf|boyfriend|date|dating|propose|relationship)\b/i, f: /\b(crush|love|gf|girlfriend|bf|boyfriend|relationship)\b/i },
+    { p: /\b(gym|fitness|workout|diet|body|muscle|weight|health|exercise)\b/i, f: /\b(gym|fitness|workout|diet|body|muscle|weight|health|exercise)\b/i },
+    { p: /\b(goal|dream|sapna|career|future|startup|business|trillionaire|billionaire|millionaire|rich|paisa|success)\b/i, f: /\b(goal|dream|sapna|career|startup|business|trillionaire|billionaire|millionaire|rich)\b/i },
+    { p: /\b(city|location|address|kahan|rehta|rahta|kanpur|ghatampur|jajpur)\b/i, f: /\b(location|city|kanpur|ghatampur|jajpur|live|lives)\b/i }
+  ];
+
+  const out = [];
+  for (const line of clean) {
+    const fLower = line.toLowerCase();
+    let ok = false;
+    for (const tc of topicChecks) {
+      if (tc.p.test(pLower) && tc.f.test(fLower)) { ok = true; break; }
+    }
+    if (!ok && tokens.length) {
+      for (const tok of tokens) {
+        if (fLower.includes(tok)) { ok = true; break; }
+      }
+    }
+    if (ok) out.push(line);
+  }
+  return out.slice(0, 4);
+}
+
+function buildZyroUserFacts(promptText = ""){
   const parts = [];
   const dt = getLiveIndiaDateTimeClientInfo();
   parts.push(`Current Live Date & Time in India (IST - Today / Aaj): ${dt.dateStrEn} (${dt.dateStrHi}), Current Time: ${dt.timeStr}`);
   parts.push(`Tomorrow's Date in India (Aane wala Kal): ${dt.tomorrow.dateStrEn} (${dt.tomorrow.dateStrHi})`);
   parts.push(`Yesterday's Date in India (Beeta hua Kal): ${dt.yesterday.dateStrEn} (${dt.yesterday.dateStrHi})`);
   parts.push(`Day After Tomorrow (Parso): ${dt.parso.dateStrEn} (${dt.parso.dateStrHi})`);
+
+  const personalCandidates = [];
   if (currentUser && currentUser.displayName) {
-    parts.push(`User Name: ${currentUser.displayName}`);
+    personalCandidates.push(`User Name: ${currentUser.displayName}`);
   }
   if (window.currentUserProfile) {
-    if (window.currentUserProfile.username) parts.push(`Username: @${window.currentUserProfile.username}`);
-    if (window.currentUserProfile.bio) parts.push(`Bio: ${window.currentUserProfile.bio}`);
+    if (window.currentUserProfile.username) personalCandidates.push(`Username: @${window.currentUserProfile.username}`);
+    if (window.currentUserProfile.bio) personalCandidates.push(`Bio: ${window.currentUserProfile.bio}`);
   }
   const savedFacts = loadZyroMemoryFacts();
-  if (savedFacts.length) {
-    parts.push("Permanent Memory Facts about User:\n- " + savedFacts.slice(-15).join("\n- "));
+  for (const sf of savedFacts.slice(-15)) personalCandidates.push(sf);
+
+  // Only include personal details when explicitly asked OR directly relevant to current topic!
+  const relevantFacts = selectClientRelevantMemory(promptText, personalCandidates);
+  if (relevantFacts.length) {
+    parts.push("Relevant User Context:\n- " + relevantFacts.join("\n- "));
   }
   return parts.join("\n");
 }
@@ -23488,19 +23594,14 @@ function recordZyroModelUsage(modelName, latencyMs){
   }
 }
 
-async function callClientLiveCloudOpenAI({ prompt, userFacts, historyForApi }){
+async function callClientLiveCloudOpenAI({ prompt, image, userFacts, historyForApi }){
   const sysPrompt =
-    `You are "Zyro AI", the ultimate best friend, bro, and official AI assistant of Zyro Play (UPComedyHub), created and directed by Mayank Bhai (Kanpur, UP).\n` +
-    `PERSONALITY & STYLE:\n` +
-    `- Speak naturally like a warm, witty, hyper-supportive Indian best friend in Hinglish or Hindi (use words like Bhai, Bro, Solid, 🔥, 😎, 👊, 🚀).\n` +
-    `- Give genuinely interesting, specific, detailed, and fresh answers to whatever the user asks! Never give generic 1-line replies.\n` +
-    `- PLATFORM & CREATOR FACTS (Use when asked):\n` +
-    `  * Creator, Developer & Director of Zyro Play (UPComedyHub) and Zyro AI: Mayank Bhai\n` +
-    `  * Mayank Bhai's Main Best Friend: Saurabh (Saurabh Bhai)\n` +
-    `  * Team / Actors: Vansh (वंश), Shiva (शिवा), Indrajeet (इंद्रजीत), Shani (शनि), Jeetu (जीतू), Ansh (अंश), Sahil (साहिल), Shubham (शुभम), Nigam (निगम)\n` +
-    `  * Location: Jajpur, Ghatampur, Kanpur, Uttar Pradesh\n` +
-    `- DATE & TIME ACCURACY: Always check the [USER PROFILE CONTEXT] for Today's Date (Aaj), Tomorrow's Date (Aane wala Kal), Yesterday's Date (Beeta hua Kal), and Day After Tomorrow (Parso) in India (IST). If the user asks "Kal ki date kya hai", tell them Tomorrow's exact date (and Yesterday's date if relevant), NEVER repeat Today's date as Tomorrow's date!\n` +
-    `- HOW YOUR MEMORY WORKS: You have a real 5-Step Hybrid Memory Engine! User messages are saved in localStorage + Firebase Firestore ('zyro_chats'), and personal facts are saved in Permanent Memory Facts and injected into [USER PROFILE CONTEXT] on every message.`;
+    `You are "Zyro AI", the smart, friendly Indian AI assistant inside Zyro Play (UPComedyHub), created by Mayank Bhai.\n` +
+    `CONVERSATION STYLE (LIKE CHATGPT WITH A FRIENDLY INDIAN VIBE):\n` +
+    `- Talk naturally in Hinglish or Hindi matching the user's tone. Keep simple replies crisp and short (1 to 4 sentences). NEVER repeat/parrot the user's message or add boring filler lines.\n` +
+    `- STRICT SILENT MEMORY RULE: Never randomly recite, list, or bring up stored user personal details (full name, crush, hobbies, old chats, etc.). Only mention personal facts if the user EXPLICITLY asks about themselves, or subtly use one single detail when directly relevant to the current topic.\n` +
+    `- DATE RULE: If asked today's date, answer ONLY today's date cleanly in 1 line. Do not list tomorrow/yesterday/parso unless asked.\n` +
+    `- PLATFORM FACTS (Only if asked): Creator = Mayank Bhai; Mayank's main best friend = Saurabh; Team = Vansh, Shiva, Indrajeet, Shani, Jeetu, Ansh, Sahil, Shubham, Nigam (Kanpur, UP).`;
 
   const msgs = [{ role: "system", content: sysPrompt }];
   if (Array.isArray(historyForApi)) {
@@ -23512,10 +23613,22 @@ async function callClientLiveCloudOpenAI({ prompt, userFacts, historyForApi }){
       });
     }
   }
-  const contextBlock = userFacts ? `[USER PROFILE CONTEXT]\n${userFacts}\n[END OF CONTEXT]\n\n` : "";
-  msgs.push({ role: "user", content: `${contextBlock}User Message: ${prompt}` });
+  const contextBlock = userFacts ? `[SILENT BACKGROUND CONTEXT - DO NOT RECITE UNLESS ASKED]\n${userFacts}\n[END CONTEXT]\n\n` : "";
 
-  for (const modelName of ["openai", "mistral"]) {
+  if (image && typeof image === "string" && image.startsWith("data:")) {
+    msgs.push({
+      role: "user",
+      content: [
+        { type: "text", text: `${contextBlock}User Photo Request: ${prompt || "Is photo ko dhyan se dekho aur madad/jankari do."}` },
+        { type: "image_url", image_url: { url: image } }
+      ]
+    });
+  } else {
+    msgs.push({ role: "user", content: `${contextBlock}User Message: ${prompt}` });
+  }
+
+  const modelsList = image ? ["openai"] : ["openai", "mistral"];
+  for (const modelName of modelsList) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 18000);
@@ -23525,7 +23638,7 @@ async function callClientLiveCloudOpenAI({ prompt, userFacts, historyForApi }){
         body: JSON.stringify({
           model: modelName,
           messages: msgs,
-          temperature: 0.75,
+          temperature: 0.65,
           max_tokens: 450
         }),
         signal: controller.signal
@@ -23538,7 +23651,7 @@ async function callClientLiveCloudOpenAI({ prompt, userFacts, historyForApi }){
         if (txt && txt.length >= 6) {
           return {
             text: txt,
-            modelLabel: modelName === "openai" ? "Zyro Cloud GPT-4o-mini (Live)" : "Zyro Cloud Mistral-Large (Live)"
+            modelLabel: image ? "👁️ Cloud Vision AI (Live)" : (modelName === "openai" ? "Zyro Cloud GPT-4o-mini (Live)" : "Zyro Cloud Mistral-Large (Live)")
           };
         }
       }
@@ -23566,8 +23679,8 @@ async function callGeminiText(text, explicitChatId, returnFullPayload = false){
       : localIntel.text;
   }
 
-  const userFacts = buildZyroUserFacts();
-  const permanent_memory = loadZyroMemoryFacts();
+  const userFacts = buildZyroUserFacts(prompt);
+  const permanent_memory = selectClientRelevantMemory(prompt, loadZyroMemoryFacts());
   const appState = ZyroAppStateManager.getState();
   const activeChatId = explicitChatId || currentZyroChatId;
 
@@ -24252,7 +24365,7 @@ function autoResizeZyroInput(el){
   el.style.height = "auto";
   el.style.height = Math.min(el.scrollHeight, 120) + "px";
   const sendBtn = document.getElementById("zyroAiSendBtn");
-  if(sendBtn) sendBtn.disabled = !el.value.trim();
+  if(sendBtn) sendBtn.disabled = !el.value.trim() && !window.__zyroPendingImageDataUrl;
 }
 window.autoResizeZyroInput = autoResizeZyroInput;
 
@@ -25131,53 +25244,39 @@ function openAIImageGenerator(){
 }
 window.openAIImageGenerator = openAIImageGenerator;
 
+window.__zyroPendingImageDataUrl = "";
+
+function clearPendingZyroImage(){
+  window.__zyroPendingImageDataUrl = "";
+  const preview = document.getElementById("zyroPendingImagePreview");
+  const thumb = document.getElementById("zyroPendingImageThumb");
+  if (preview) preview.classList.remove("show");
+  if (thumb) thumb.src = "";
+  const input = document.getElementById("zyroAiInput");
+  if (input) autoResizeZyroInput(input);
+}
+window.clearPendingZyroImage = clearPendingZyroImage;
+
 async function handleZyroAIImageUpload(file){
   if(!file) return;
   const isImage = (file.type && file.type.startsWith("image/")) || (file.name && /\.(jpg|jpeg|png|webp|heic|heif|gif)$/i.test(file.name));
   if(!isImage){ showToast("❌ Kripya photo chunein"); return; }
   if(file.size > 25*1024*1024){ showToast("❌ 25 MB se chhoti photo chunein"); return; }
 
-  showToast("📷 Uploading photo to Zyro AI...");
+  showToast("📷 Photo attach ho rahi hai (Gemini Vision)...");
   try{
     const dataUrl = await compressChatImage(file);
-    const activeChatId = await ensureActiveZyroChat("Photo Swag 📸");
-    await pushAIHistory("user", "इस फोटो को देखो और बताओ कैसी है!", dataUrl);
-    const scrollArea = document.getElementById("zyroAiScrollArea");
-    const box = document.getElementById("zyroAiMessages");
-    const typingId = "zai-loading-" + Date.now();
-    if(box){
-      box.insertAdjacentHTML("beforeend",
-        '<div class="zai-msg-ai" id="' + typingId + '" style="margin-top:16px">' +
-          '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
-          '<div class="zai-ai-body" style="color:#a5b4fc;font-style:italic">Analyzing image...</div>' +
-        '</div>');
-      if(scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
+    window.__zyroPendingImageDataUrl = dataUrl;
+    const preview = document.getElementById("zyroPendingImagePreview");
+    const thumb = document.getElementById("zyroPendingImageThumb");
+    if (thumb) thumb.src = dataUrl;
+    if (preview) preview.classList.add("show");
+    const input = document.getElementById("zyroAiInput");
+    if (input) {
+      autoResizeZyroInput(input);
+      input.focus();
     }
-    let reply = "";
-    try{
-      const allChatMsgs = loadZyroChatMessages(activeChatId);
-      const historyForApi = allChatMsgs.slice(0, -1).slice(-16).map(m => ({
-        role: m.role === "user" ? "user" : "model",
-        text: m.text || ""
-      }));
-      const d = await callApiChat({
-        image: dataUrl,
-        userFacts: buildZyroUserFacts(),
-        permanent_memory: loadZyroMemoryFacts(),
-        history: historyForApi,
-        chat_id: activeChatId,
-        user_id: getZyroActiveUserId(),
-        prompt: "इस फोटो को अपने करीबी दोस्त (bro) की नज़र से देखो! अगर ये सेल्फी या आउटफिट है तो फुल स्वैग में हाइप करो ('एकदम कंटाप/बवाल लग रहे हो भाई! 🔥'), और अगर कोई प्रॉब्लम या स्क्रीनशॉट है तो भाई की तरह सीधा मदद करो।"
-      });
-      if(d && d.success && d.text) reply = d.text;
-    }catch(e){
-      console.warn("AI photo analysis error:", e);
-    }
-    if(!reply){
-      reply = "एकदम कंटाप/बवाल लग रहे हो भाई! 🔥📸 स्वैग और वाइब दोनों 10/10 हैं मेरे भाई! 😎👊";
-    }
-    document.getElementById(typingId)?.remove();
-    await pushAIHistory("model", reply);
+    showToast("✅ Photo attached! Sawal likho ya Send dabao");
   }catch(err){
     console.error(err);
     showToast("❌ Photo load fail");
@@ -25341,13 +25440,100 @@ window.toggleZyroVoiceInput = toggleZyroVoiceInput;
 async function sendZyroAIMessage(){
   const input = document.getElementById("zyroAiInput");
   const text = input ? input.value.trim() : "";
-  if(!text) return;
+  const attachedImage = window.__zyroPendingImageDataUrl || "";
+  if(!text && !attachedImage) return;
 
-  input.value = "";
-  autoResizeZyroInput(input);
+  if(input){
+    input.value = "";
+    autoResizeZyroInput(input);
+  }
+  if(attachedImage){
+    clearPendingZyroImage();
+  }
 
-  const activeChatId = await ensureActiveZyroChat(text);
-  await pushAIHistory("user", text);
+  const displayUserText = text || "इस फोटो को देखो और बताओ!";
+  const activeChatId = await ensureActiveZyroChat(text || "Photo Analysis 📸");
+  await pushAIHistory("user", displayUserText, attachedImage || "");
+
+  const box = document.getElementById("zyroAiMessages");
+  const scrollArea = document.getElementById("zyroAiScrollArea");
+
+  // DEDICATED GEMINI VISION FLOW WHEN PHOTO IS ATTACHED (NEVER GROQ TEXT!)
+  if (attachedImage) {
+    const t0 = performance.now();
+    const typingId = "zai-loading-" + Date.now();
+    if(box){
+      box.insertAdjacentHTML("beforeend",
+        '<div class="zai-msg-ai" id="' + typingId + '" style="margin-top:16px">' +
+          '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
+          '<div class="zai-ai-body" style="color:#38bdf8;font-style:italic">👁️ Gemini Vision photo dekh raha hai...</div>' +
+        '</div>');
+      if(scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
+    }
+
+    const visionPrompt = text || "इस फोटो को ध्यान से देखो। अगर इसमें कोई सवाल, होमवर्क, टेक्स्ट या स्क्रीनशॉट/प्रॉब्लम है तो साफ और आसान Hinglish में मदद/सॉल्व करो। अगर यह सेल्फी या नॉर्मल फोटो है तो दोस्त की तरह नेचुरल और शॉर्ट रिएक्शन दो।";
+    const allChatMsgs = loadZyroChatMessages(activeChatId);
+    const historyForApi = allChatMsgs.slice(0, -1).slice(-6).map(m => ({
+      role: m.role === "user" ? "user" : "model",
+      text: (m.text || "").slice(0, 500)
+    }));
+
+    let replyText = "";
+    let usedAgents = [];
+    try {
+      const srvVision = await callApiChat({
+        image: attachedImage,
+        prompt: visionPrompt,
+        userFacts: buildZyroUserFacts(visionPrompt),
+        permanent_memory: selectClientRelevantMemory(visionPrompt, loadZyroMemoryFacts()),
+        appState: ZyroAppStateManager.getState(),
+        history: historyForApi,
+        chat_id: activeChatId,
+        user_id: getZyroActiveUserId()
+      });
+      const srvPipe = String(srvVision?.pipeline || "");
+      const srvIsVision = /vision|gemini/i.test(srvPipe);
+      if (
+        srvVision &&
+        srvVision.success &&
+        srvVision.text &&
+        srvVision.mode !== "offline" &&
+        srvIsVision &&
+        !isClientBlindVisionReply(srvVision.text)
+      ) {
+        replyText = srvVision.text;
+        usedAgents = Array.isArray(srvVision.agentsUsed) ? srvVision.agentsUsed : ["👁️ Gemini Vision"];
+        recordZyroModelUsage(usedAgents[0] || srvPipe || "Gemini Vision", performance.now() - t0);
+      }
+    } catch (vErr) {
+      console.warn("Server Gemini Vision notice:", vErr);
+    }
+
+    // Client-side Multimodal Vision Backup if backend is temporarily unreachable or non-vision
+    if (!replyText) {
+      try {
+        const cloudVision = await callClientLiveCloudOpenAI({
+          prompt: visionPrompt,
+          image: attachedImage,
+          userFacts: buildZyroUserFacts(visionPrompt),
+          historyForApi
+        });
+        if (cloudVision && cloudVision.text && !isClientBlindVisionReply(cloudVision.text)) {
+          replyText = cloudVision.text;
+          usedAgents = [cloudVision.modelLabel];
+          recordZyroModelUsage(cloudVision.modelLabel, performance.now() - t0);
+        }
+      } catch (cvErr) {}
+    }
+
+    if (!replyText) {
+      replyText = "📸 भाई, फोटो मिल गई है लेकिन अभी Gemini Vision सर्वर व्यस्त है—कृपया 2 सेकंड बाद दोबारा भेज दो ताकि मैं फोटो को सही से देखकर जवाब दूँ! 🔄";
+    }
+
+    document.getElementById(typingId)?.remove();
+    await pushAIHistory("model", replyText, "", [], usedAgents);
+    return;
+  }
 
   const lower = text.toLowerCase();
   const isImageRequest = lower.startsWith("create image:") ||
@@ -25365,8 +25551,6 @@ async function sendZyroAIMessage(){
 
   const typingId = "zai-loading-" + Date.now();
   const loadingMsg = isImageRequest ? "✨ Generating your image..." : "✨ Zyro AI is thinking...";
-  const box = document.getElementById("zyroAiMessages");
-  const scrollArea = document.getElementById("zyroAiScrollArea");
   if(box){
     box.insertAdjacentHTML("beforeend",
       '<div class="zai-msg-ai" id="' + typingId + '" style="margin-top:16px">' +

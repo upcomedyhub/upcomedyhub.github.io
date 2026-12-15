@@ -99,9 +99,10 @@ DATE & TIME RULE:
 VISION / PHOTO ANALYSIS RULE:
 - When the user sends a photo, look closely at the actual image and answer the user's specific question directly (solve homework, debug screenshots, identify objects, read text, or hype a selfie/outfit if it's a selfie). Never guess or give a generic selfie compliment for a non-selfie image.
 
-PLATFORM & SAFETY RULES (ONLY WHEN ASKED):
+PLATFORM & SAFETY RULES (ONLY WHEN RELEVANT OR ASKED):
 - Do NOT randomly mention UPComedyHub/Zyro Play or the team unless asked.
-- If asked about the creator/team: Creator & Director = Mayank Bhai; Mayank's best friend = Saurabh; Team = वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम, निगम (Jajpur, Ghatampur, Kanpur, UP).
+- App Identity: This app is **Zyro Play (UPComedyHub)**, created & developed by **Mayank Bhai**. If the user asks who developed this app, what this app's name is, or says "Main is app ka developer hun", answer naturally and warmly in Hinglish like a real buddy (never repeat a robotic canned template).
+- Team info (only if asked): Creator & Director = Mayank Bhai; Mayank's best friend = Saurabh; Team = वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम, निगम (Jajpur, Ghatampur, Kanpur, UP).
 - Stay safe and refuse harmful/abusive/illegal requests politely.`;
 
 // =====================================================
@@ -510,7 +511,7 @@ function getDesiComedyReply(rawText) {
 // =====================================================
 
 function photoFallback() {
-  return '📸 भाई, फोटो मिल गई है लेकिन अभी Gemini Vision सर्वर पर थोड़ा लोड है—कृपया 2 सेकंड बाद दोबारा भेज दो ताकि मैं फोटो को सही से देखकर पूरा जवाब दे सकूँ! 🔄';
+  return '📸 भाई, फोटो मिल गई है लेकिन अभी Zyro AI सर्वर पर थोड़ा लोड है—कृपया 2 सेकंड बाद दोबारा भेज दो ताकि मैं फोटो को सही से देखकर पूरा जवाब दे सकूँ! 🔄';
 }
 
 // =====================================================
@@ -895,29 +896,7 @@ function evaluateDeterministicAppIntelligence(rawPrompt, appState = {}) {
     };
   }
 
-  // 9a. What is this app's name?
-  if (
-    /\b(app\s*ka\s*kya\s*nam|app\s*ka\s*nam|app\s*name|is\s*app\s*ka|kaun\s*sa\s*app|kis\s*app)\b|इस\s*ऐप\s*का\s*नाम|ऐप\s*का\s*क्या\s*नाम/i.test(lower)
-  ) {
-    return {
-      matched: true,
-      reply: `भाई, इस ऐप का नाम **Zyro Play (UPComedyHub)** है! 🔥🚀 और मैं तुम्हारा दोस्त **Zyro AI** हूँ (जिसके क्रिएटर **Mayank Bhai** हैं)।\n\nयहाँ तुम रील्स देख सकते हो, 16 मजेदार गेम्स खेल सकते हो, या मुझसे कुछ भी पूछ और बनवा सकते हो! 😎👊`,
-      toolActions: []
-    };
-  }
-
-  // 9b. Do you know Zyro Play?
-  if (
-    /\b(zyro\s*play.*jante|zyroplay.*jante|gyro\s*play.*jante|kya\s*tum\s*zyro)\b/i.test(lower)
-  ) {
-    return {
-      matched: true,
-      reply: `अरे भाई, कैसी बात कर दी! 😂 **Zyro Play** तो मेरा अपना घर है! मैं इसी ऐप का ऑफिशियल AI इंजन हूँ।\n\nमुझसे बोलकर तुम सीधे **Dark Mode**, **Notifications**, **Fun Zone Games** या **Profile Settings** तक कंट्रोल कर सकते हो! बोलो भाई, अभी क्या खोलना है? ⚡👊`,
-      toolActions: []
-    };
-  }
-
-  // Do NOT intercept general conversation, date questions, or online status questions here — let them go straight to the Live Online AI!
+  // Do NOT intercept app name, developer/creator questions, general conversation, date questions, or online status questions here — let them go straight to the Live Online AI!
   return { matched: false, reply: '', toolActions: [] };
 }
 
@@ -1271,8 +1250,9 @@ async function enhanceImagePromptWithAI(rawPrompt) {
 }
 
 async function generateCloudflareFluxImage(enhancedPrompt) {
-  const accountId = cleanText(process.env.CLOUDFLARE_ACCOUNT_ID || '', 300);
-  const apiToken = cleanText(process.env.CLOUDFLARE_API_TOKEN || '', 500);
+  const cfCreds = getCloudflareCredentials();
+  const accountId = cfCreds.accountId;
+  const apiToken = cfCreds.apiToken;
 
   if (!accountId || !apiToken) {
     throw new Error('CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN is not configured');
@@ -1292,7 +1272,7 @@ async function generateCloudflareFluxImage(enhancedPrompt) {
         num_steps: 4
       })
     },
-    6500
+    15000
   );
 
   if (!response.ok) {
@@ -1451,14 +1431,15 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     }
   }
 
-  // Helper: Dedicated Multimodal Vision Backup (Groq Llama-4 Vision -> Cloudflare Llama-3.2 Vision)
+  // Helper: Dedicated Multimodal Vision Backup (Groq Llama-4 Vision -> Cloudflare Llama-3.2 / LLaVA Vision)
   // ONLY used if primary Google Gemini Vision is unavailable/quota-limited, and ACTUALLY passes the image!
   async function callMultimodalVisionBackup(photoPromptText) {
     if (!imagePart) return null;
     const fullDataUrl = `data:${imagePart.mimeType};base64,${imagePart.data}`;
-    const visionSystem = `${UPCH_SYSTEM_PROMPT}\nLook closely at the attached image and answer the user's request naturally, accurately, and concisely in Hinglish/Hindi.`;
+    const combinedVisionUserPrompt =
+      `You are Zyro AI, a smart friendly Indian assistant. Look closely at this attached image and answer the user's request directly, accurately, and concisely in natural Hinglish/Hindi (no filler lines, no guessing).\n\nUser request: ${photoPromptText}`;
 
-    // Vision Backup 1: Groq Llama-4 Multimodal Vision (Scout / Maverick — supports real image_url)
+    // Vision Backup 1: Groq Llama-4 Multimodal Vision (IMPORTANT: NO separate system role with image_url!)
     if (groqKey) {
       const groqVisionModels = [
         'meta-llama/llama-4-scout-17b-16e-instruct',
@@ -1477,20 +1458,19 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
               body: JSON.stringify({
                 model: gvModel,
                 messages: [
-                  { role: 'system', content: visionSystem },
                   {
                     role: 'user',
                     content: [
-                      { type: 'text', text: photoPromptText },
+                      { type: 'text', text: combinedVisionUserPrompt },
                       { type: 'image_url', image_url: { url: fullDataUrl } }
                     ]
                   }
                 ],
-                max_tokens: 600,
-                temperature: 0.5
+                max_tokens: 650,
+                temperature: 0.45
               })
             },
-            14000
+            15000
           );
           if (gRes && gRes.ok) {
             const gData = await gRes.json().catch(() => null);
@@ -1503,35 +1483,48 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
                 agentsUsed: ['👁️ Llama-4 Vision (Backup)']
               };
             }
+          } else if (gRes) {
+            const errTxt = await gRes.text().catch(() => '');
+            console.warn(`Groq Vision (${gvModel}) status ${gRes.status}:`, errTxt.slice(0, 200));
           }
-        } catch (e) {}
+        } catch (e) {
+          console.warn(`Groq Vision (${gvModel}) notice:`, e?.message || e);
+        }
       }
     }
 
-    // Vision Backup 2: Cloudflare Workers AI Llama-3.2-11B Vision Instruct (supports real image bytes)
+    // Vision Backup 2: Cloudflare Workers AI Vision (Llama-3.2-11B Vision -> LLaVA-1.5-7B -> UForm-Gen2)
     const cfVisionCreds = getCloudflareCredentials();
     if (cfVisionCreds.configured) {
+      const cfHeaders = {
+        'Authorization': `Bearer ${cfVisionCreds.apiToken}`,
+        'Content-Type': 'application/json'
+      };
+      const cfBase = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfVisionCreds.accountId)}/ai/run`;
+
+      // 2A. Cloudflare Llama-3.2-11B Vision (OpenAI image_url messages format + auto-accept license if needed)
       try {
-        const imgBytes = Array.from(Buffer.from(imagePart.data, 'base64'));
-        const cfRes = await fetchWithTimeout(
-          `https://api.cloudflare.com/client/v4/accounts/${cfVisionCreds.accountId}/ai/run/@cf/meta/llama-3.2-11b-vision-instruct`,
-          {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${cfVisionCreds.apiToken}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              messages: [
-                { role: 'system', content: visionSystem },
-                { role: 'user', content: photoPromptText }
-              ],
-              image: imgBytes,
-              max_tokens: 550
-            })
-          },
-          18000
-        );
+        const llama32Url = `${cfBase}/@cf/meta/llama-3.2-11b-vision-instruct`;
+        const llamaPayload = {
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: combinedVisionUserPrompt },
+                { type: 'image_url', image_url: { url: fullDataUrl } }
+              ]
+            }
+          ],
+          max_tokens: 550
+        };
+        let cfRes = await fetchWithTimeout(llama32Url, { method: 'POST', headers: cfHeaders, body: JSON.stringify(llamaPayload) }, 16000);
+        if (cfRes && !cfRes.ok) {
+          const errBody = await cfRes.text().catch(() => '');
+          if (/agree|license|5016/i.test(errBody)) {
+            await fetchWithTimeout(llama32Url, { method: 'POST', headers: cfHeaders, body: JSON.stringify({ prompt: 'agree' }) }, 6000).catch(() => null);
+            cfRes = await fetchWithTimeout(llama32Url, { method: 'POST', headers: cfHeaders, body: JSON.stringify(llamaPayload) }, 16000);
+          }
+        }
         if (cfRes && cfRes.ok) {
           const cfData = await cfRes.json().catch(() => null);
           const txt = cleanText(cfData?.result?.response || cfData?.result?.choices?.[0]?.message?.content || '', 12000);
@@ -1541,6 +1534,66 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
               toolActions: [],
               pipeline: 'vision-cloudflare-llama3.2',
               agentsUsed: ['👁️ Cloudflare Vision (Backup)']
+            };
+          }
+        }
+      } catch (e) {}
+
+      // 2B. Cloudflare LLaVA-1.5-7B-HF (Universal, zero license prompt, pure uint8 image bytes + prompt)
+      try {
+        const imgBytes = Array.from(Buffer.from(imagePart.data, 'base64'));
+        const llavaRes = await fetchWithTimeout(
+          `${cfBase}/@cf/llava-hf/llava-1.5-7b-hf`,
+          {
+            method: 'POST',
+            headers: cfHeaders,
+            body: JSON.stringify({
+              image: imgBytes,
+              prompt: combinedVisionUserPrompt,
+              max_tokens: 450
+            })
+          },
+          16000
+        );
+        if (llavaRes && llavaRes.ok) {
+          const lData = await llavaRes.json().catch(() => null);
+          const txt = cleanText(lData?.result?.description || lData?.result?.response || '', 12000);
+          if (txt && txt.length >= 6 && !isBlindVisionReply(txt)) {
+            return {
+              text: txt,
+              toolActions: [],
+              pipeline: 'vision-cloudflare-llava',
+              agentsUsed: ['👁️ Cloudflare LLaVA Vision']
+            };
+          }
+        }
+      } catch (e) {}
+
+      // 2C. Cloudflare UForm-Gen2-Qwen-500m (Ultra-fast vision captioning fallback)
+      try {
+        const imgBytes = Array.from(Buffer.from(imagePart.data, 'base64'));
+        const uRes = await fetchWithTimeout(
+          `${cfBase}/@cf/unum/uform-gen2-qwen-500m`,
+          {
+            method: 'POST',
+            headers: cfHeaders,
+            body: JSON.stringify({
+              image: imgBytes,
+              prompt: photoPromptText || 'Describe this image clearly and accurately.',
+              max_tokens: 350
+            })
+          },
+          12000
+        );
+        if (uRes && uRes.ok) {
+          const uData = await uRes.json().catch(() => null);
+          const txt = cleanText(uData?.result?.description || uData?.result?.response || '', 12000);
+          if (txt && txt.length >= 6 && !isBlindVisionReply(txt)) {
+            return {
+              text: txt,
+              toolActions: [],
+              pipeline: 'vision-cloudflare-uform',
+              agentsUsed: ['👁️ Cloudflare Vision AI']
             };
           }
         }
@@ -2404,8 +2457,9 @@ app.post('/api/ai/transcribe', async (req, res) => {
       return res.status(400).json({ success: false, error: 'Audio data is required' });
     }
 
-    const base64Clean = rawAudio.includes(',') ? rawAudio.split(',')[1].trim() : rawAudio.trim();
-    const mimeType = cleanText(req.body?.mimeType || 'audio/webm', 80) || 'audio/webm';
+    const base64Clean = rawAudio.includes(',') ? rawAudio.split(',')[1].replace(/\s+/g, '').trim() : rawAudio.replace(/\s+/g, '').trim();
+    const rawMimeType = cleanText(req.body?.mimeType || 'audio/webm', 80) || 'audio/webm';
+    const mimeType = rawMimeType.split(';')[0].trim() || 'audio/webm';
     const ext = mimeType.includes('mp4') || mimeType.includes('m4a')
       ? 'm4a'
       : (mimeType.includes('ogg') ? 'ogg' : (mimeType.includes('wav') ? 'wav' : 'webm'));
@@ -2429,7 +2483,7 @@ app.post('/api/ai/transcribe', async (req, res) => {
             },
             body: form
           },
-          7500
+          12000
         );
 
         if (wRes && wRes.ok) {
@@ -2565,9 +2619,8 @@ async function handleMultiAgentImageRequest(req, res) {
   } catch (e) {}
 
   // Step 2A: Image Creator (Cloudflare Workers AI: @cf/black-forest-labs/flux-1-schnell)
-  const cfAccount = cleanText(process.env.CLOUDFLARE_ACCOUNT_ID || '', 300);
-  const cfToken = cleanText(process.env.CLOUDFLARE_API_TOKEN || '', 500);
-  if (cfAccount && cfToken) {
+  const cfImgCreds = getCloudflareCredentials();
+  if (cfImgCreds.configured) {
     try {
       const base64DataUrl = await generateCloudflareFluxImage(enhancedPrompt);
       return res.json({

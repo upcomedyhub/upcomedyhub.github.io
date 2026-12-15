@@ -122,19 +122,31 @@ function cleanEnvKey(rawVal) {
     .trim();
 }
 
+function getRawGeminiEnvCandidate() {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.GOOGLE_GEMINI_API_KEY,
+    process.env.GOOGLE_AI_API_KEY,
+    process.env.VITE_GEMINI_API_KEY,
+    process.env.NEXT_PUBLIC_GEMINI_API_KEY,
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY
+  ];
+  for (const val of candidates) {
+    const cleaned = cleanEnvKey(val || '').replace(/^[A-Z0-9_]+\s*=\s*/i, '').trim();
+    if (cleaned) return cleaned;
+  }
+  return '';
+}
+
 function getValidGeminiApiKey() {
-  const raw = cleanEnvKey(
-    process.env.GEMINI_API_KEY ||
-    process.env.GOOGLE_API_KEY ||
-    process.env.GOOGLE_GEMINI_API_KEY ||
-    process.env.VITE_GEMINI_API_KEY ||
-    process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
-    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
-    ''
-  );
-  // Standard Google Gemini API keys start with "AIza". Short-lived tokens ("AQ....") cause 401 ACCESS_TOKEN_TYPE_UNSUPPORTED.
-  if (!raw || !raw.startsWith('AIza')) return '';
-  return raw;
+  const raw = getRawGeminiEnvCandidate();
+  if (!raw) return '';
+  // Standard Google AI Studio Gemini API keys start with "AIza". Extract cleanly even if extra text/whitespace was pasted.
+  const match = raw.match(/AIza[A-Za-z0-9_-]{20,}/);
+  if (match && match[0]) return match[0];
+  return '';
 }
 
 const MEMORY_STOP_WORDS = new Set([
@@ -3088,13 +3100,17 @@ app.post('/api/upload/video', (req, res) => {
 // =====================================================
 
 app.get('/api/health', (req, res) => {
-  const configured = Boolean(getValidGeminiApiKey());
+  const validKey = getValidGeminiApiKey();
+  const rawCandidate = getRawGeminiEnvCandidate();
+  const configured = Boolean(validKey);
+  const geminiKeyStatus = configured ? 'valid' : (rawCandidate ? 'invalid_format' : 'missing');
 
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
     aiEnabled: true,
     directGeminiKey: configured,
+    geminiKeyStatus,
     offlineFallback: true,
     backend: 'vercel'
   });

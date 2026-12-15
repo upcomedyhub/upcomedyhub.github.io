@@ -548,10 +548,17 @@ body:not(.on-home) header{display:none}
 .dark-mode #messageBtn,.dark-mode #bellBtn,.dark-mode #headerSearchBtn{background:transparent;color:#f1f1f1}
 .dark-mode #messageBtn:hover,.dark-mode #bellBtn:hover,.dark-mode #headerSearchBtn:hover{background-color:rgba(255,255,255,.1)}
 .dark-mode #messageBtn:active,.dark-mode #bellBtn:active,.dark-mode #headerSearchBtn:active{background-color:rgba(255,255,255,.18)}
-#bellBtn .ico{width:22px;height:22px}
+#bellBtn{position:relative;color:#0f0f0f}
+#bellBtn .ico{width:23px;height:23px;transition:transform .2s cubic-bezier(.34,1.56,.64,1), color .2s ease, filter .2s ease}
+#bellBtn .bell-heart-svg{width:23px;height:23px;display:block;transition:transform .22s cubic-bezier(.34,1.56,.64,1), filter .22s ease}
+#bellBtn:hover .bell-heart-svg{transform:scale(1.12);filter:drop-shadow(0 0 8px rgba(255,45,117,.65))}
+#bellBtn:active .bell-heart-svg{transform:scale(0.9)}
+#bellBtn .bell-heart-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,#ff2d75,#ff6b6b);box-shadow:0 0 8px rgba(255,45,117,.9);opacity:0;transform:scale(0);transition:opacity .2s, transform .2s;pointer-events:none}
+#bellBtn.has-unread .bell-heart-svg{color:#ff2d75;filter:drop-shadow(0 0 9px rgba(255,45,117,.55));animation:zyroHeartPulse 2.2s ease-in-out infinite}
+@keyframes zyroHeartPulse{0%,100%{transform:scale(1)}14%{transform:scale(1.14)}28%{transform:scale(1)}42%{transform:scale(1.09)}58%{transform:scale(1)}}
 #headerSearchBtn .ico{width:21px;height:21px}
 #messageBtn .ico{width:21px;height:21px}
-#bellBadge{position:absolute;top:1px;right:1px;background:#cc0000;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;border-radius:8px;border:2px solid #fff;display:none;align-items:center;justify-content:center;padding:0 3px;line-height:1}
+#bellBadge{position:absolute;top:0px;right:0px;background:linear-gradient(135deg,#ff2d75,#ff512f);color:#fff;font-size:10px;font-weight:800;min-width:17px;height:17px;border-radius:9px;border:2px solid #fff;display:none;align-items:center;justify-content:center;padding:0 4px;line-height:1;box-shadow:0 2px 8px rgba(255,45,117,.55)}
 .dark-mode #bellBadge{border-color:#000}
 #menuToggle{display:none;border:none;background:#f1f1f1;font-size:24px;width:46px;height:46px;border-radius:12px;cursor:pointer;color:#111}
 .dark-mode #menuToggle{background:#1c1c1c;color:#fff}
@@ -931,10 +938,10 @@ body.messages-open .bottom-nav{display:none !important}
   letter-spacing:.2px;
 }
 
-/* Zyro AI — Clean Monochrome ChatGPT-Style SVG Button (Strictly Black & White, Matched to Home Icon Size) */
+/* Zyro AI — Clean Monochrome ChatGPT-Style SVG Button (Matched to Reels Icon Visual Size) */
 .bottom-nav button.nav-ai-btn .nav-ai-svg{
-  width:23px !important;
-  height:23px !important;
+  width:20px !important;
+  height:20px !important;
   display:block;
   color:currentColor;
   transition:transform 0.18s ease;
@@ -1494,14 +1501,16 @@ body.on-zyroai main.container{
 .zai-more-menu{
   display:none;
   position:absolute;
-  bottom:calc(100% + 6px);
-  left:0;
-  min-width:180px;
+  bottom:calc(100% + 8px);
+  right:0;
+  left:auto;
+  min-width:170px;
+  max-width:calc(100vw - 28px);
   background:rgba(15, 18, 36, 0.98);
   backdrop-filter:blur(16px);
   border:1px solid rgba(139, 92, 246, 0.35);
   border-radius:14px;
-  box-shadow:0 12px 32px rgba(0,0,0,0.65);
+  box-shadow:0 12px 32px rgba(0,0,0,0.68);
   padding:6px;
   z-index:60;
   flex-direction:column;
@@ -1522,11 +1531,17 @@ body.on-zyroai main.container{
   cursor:pointer;
   display:flex;
   align-items:center;
-  gap:9px;
+  gap:10px;
   text-align:left;
   width:100%;
   white-space:nowrap;
   transition:background 0.14s ease;
+}
+.zai-more-item svg{
+  width:16px;
+  height:16px;
+  flex-shrink:0;
+  color:#38bdf8;
 }
 .zai-more-item:hover{
   background:rgba(56, 189, 248, 0.16);
@@ -1582,7 +1597,7 @@ body.on-zyroai main.container{
   flex-shrink:0;
   color:#38bdf8;
 }
-/* Glowing Neon Composer Bar */
+/* Glowing Neon Composer Bar (Google AI Clean Multi-Line Layout — Zero Side Scrollbar) */
 .zai-composer-wrap{
   padding:8px 14px 14px;
   background:linear-gradient(180deg, transparent 0%, rgba(5, 6, 15, 0.92) 35%);
@@ -1592,23 +1607,36 @@ body.on-zyroai main.container{
   max-width:720px;
   margin:0 auto;
   display:flex;
-  align-items:center;
-  gap:10px;
-  background:rgba(14, 17, 35, 0.88);
+  flex-direction:column;
+  align-items:stretch;
+  gap:6px;
+  background:rgba(14, 17, 35, 0.92);
   backdrop-filter:blur(16px);
-  border:1.5px solid rgba(56, 189, 248, 0.45);
-  border-radius:999px;
-  padding:7px 8px 7px 9px;
-  box-shadow:0 0 24px rgba(6, 182, 212, 0.16), 0 0 32px rgba(168, 85, 247, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border:1.5px solid rgba(56, 189, 248, 0.42);
+  border-radius:26px;
+  padding:11px 12px 9px 14px;
+  box-shadow:0 0 24px rgba(6, 182, 212, 0.16), 0 0 32px rgba(168, 85, 247, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition:border-color .18s ease, box-shadow .18s ease;
 }
 .zai-composer-box:focus-within{
   border-color:rgba(168, 85, 247, 0.85);
   box-shadow:0 0 28px rgba(6, 182, 212, 0.28), 0 0 36px rgba(168, 85, 247, 0.32);
 }
+.zai-composer-actions{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.zai-composer-right{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-left:auto;
+}
 .zai-tool-btn{
-  width:38px;
-  height:38px;
+  width:36px;
+  height:36px;
   border-radius:50%;
   border:1px solid rgba(255, 255, 255, 0.14);
   background:rgba(255, 255, 255, 0.06);
@@ -1628,17 +1656,26 @@ body.on-zyroai main.container{
   transform:scale(0.94);
 }
 .zai-input{
-  flex:1;
+  width:100%;
   border:none;
   background:transparent;
   color:#ffffff;
   font-family:inherit;
-  font-size:15px;
+  font-size:15.5px;
   line-height:1.45;
-  padding:6px 4px;
-  max-height:120px;
+  padding:2px 2px 4px;
+  min-height:26px;
+  max-height:140px;
+  overflow-y:auto;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
   resize:none;
   outline:none;
+}
+.zai-input::-webkit-scrollbar{
+  display:none;
+  width:0;
+  height:0;
 }
 .zai-input::placeholder{
   color:#94a3b8;
@@ -4776,6 +4813,11 @@ img.logo-profile.zyro-header-logo {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+.header-coin-pill.profile-coin-pill {
+  min-height: 36px;
+  padding: 5px 11px;
+  font-size: 12px;
+}
 .header-coin-pill:active { transform: scale(0.94); }
 .header-coin-pill:hover {
   background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(245, 158, 11, 0.15));
@@ -6154,11 +6196,19 @@ body.dark .zyro-poll-footer {
     <span>Zyro Play</span>
   </div>
   <div class="header-controls">
-    <button id="headerCoinsBtn" type="button" class="header-coin-pill" onclick="openCoinWallet()" title="Zyro Coins Balance & Daily Bonus">
-      <span style="font-size:13px">🪙</span><span id="headerCoinCount" style="font-size:12.5px;font-weight:900">250</span>
-    </button>
-    <button id="bellBtn" type="button" aria-label="Notifications">
-      <svg class="ico"><use href="#i-bell"></use></svg><span id="bellBadge"></span>
+    <button id="bellBtn" type="button" aria-label="Notifications" title="Activity & Notifications">
+      <svg class="bell-heart-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <defs>
+          <linearGradient id="zyroNotifHeartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ff2d75"/>
+            <stop offset="55%" stop-color="#ff5e62"/>
+            <stop offset="100%" stop-color="#a855f7"/>
+          </linearGradient>
+        </defs>
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" stroke="url(#zyroNotifHeartGrad)" fill="rgba(255,45,117,0.12)"/>
+        <path d="M16.8 6.4c.9.4 1.5 1.2 1.7 2.1" stroke="#ff7aa8" stroke-width="1.6" opacity="0.85"/>
+      </svg>
+      <span id="bellBadge"></span>
     </button>
     <button id="headerSearchBtn" type="button" aria-label="Search" onclick="switchTab('search')">
       <svg class="ico"><use href="#i-search"></use></svg>
@@ -6477,6 +6527,9 @@ body.dark .zyro-poll-footer {
         <svg class="ico ig-profile-chev"><use href="#i-chevron"></use></svg>
       </div>
       <div class="ig-header-actions">
+        <button id="headerCoinsBtn" type="button" class="header-coin-pill profile-coin-pill" onclick="openCoinWallet()" title="Zyro Coins Balance & Daily Bonus">
+          <span style="font-size:13px">🪙</span><span id="headerCoinCount" style="font-size:12.5px;font-weight:900">250</span>
+        </button>
         <button type="button" id="profileCreateBtn" class="ig-header-btn" aria-label="Create content" title="Create" onclick="openCreatePostModal('photo')"><svg class="ico"><use href="#i-plus-square"></use></svg></button>
         <button type="button" id="profileMenuBtn" class="ig-header-btn" aria-label="Settings & Activity" title="Settings"><svg class="ico"><use href="#i-menu"></use></svg></button>
       </div>
@@ -7023,42 +7076,46 @@ body.dark .zyro-poll-footer {
         <div id="zyroPendingImagePreview" class="zai-attach-preview">
           <img id="zyroPendingImageThumb" class="zai-attach-thumb" src="" alt="Attached photo">
           <div class="zai-attach-info">
-            <div class="zai-attach-title">👁️ Photo Ready for Gemini Vision</div>
+            <div class="zai-attach-title">Photo Attached</div>
             <div class="zai-attach-sub">Apna sawal likho ya seedha Send dabao</div>
           </div>
           <button type="button" class="zai-attach-remove" onclick="clearPendingZyroImage()" title="Remove Photo" aria-label="Remove Photo">✕</button>
         </div>
         <div class="zai-composer-box">
-          <div class="zai-plus-wrap">
-            <button type="button" class="zai-tool-btn" id="zyroPlusMenuBtn" onclick="toggleZyroPlusMenu(event)" title="More Options" aria-label="More Options">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-            </button>
-            <div class="zai-plus-menu" id="zyroPlusMenuPopup">
-              <button type="button" class="zai-plus-item" onclick="closeAllZyroMenus(); document.getElementById('zyroAiFileInput').click();">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-                <span>Upload Photo</span>
+          <textarea id="zyroAiInput" class="zai-input" rows="1" placeholder="Ask Zyro AI anything..." oninput="autoResizeZyroInput(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendZyroAIMessage();}"></textarea>
+          <div class="zai-composer-actions">
+            <div class="zai-plus-wrap">
+              <button type="button" class="zai-tool-btn" id="zyroPlusMenuBtn" onclick="toggleZyroPlusMenu(event)" title="More Options" aria-label="More Options">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
               </button>
-              <button type="button" class="zai-plus-item" id="zyroGwsConnectChip" onclick="closeAllZyroMenus(); connectGoogleWorkspace(true);">
-                <span id="zyroGwsStatusDot" style="font-size:15px;line-height:1">🔗</span>
-                <span id="zyroGwsStatusLabel">Connect Google</span>
+              <div class="zai-plus-menu" id="zyroPlusMenuPopup">
+                <button type="button" class="zai-plus-item" onclick="closeAllZyroMenus(); document.getElementById('zyroAiFileInput').click();">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                  <span>Upload Photo</span>
+                </button>
+                <button type="button" class="zai-plus-item" id="zyroGwsConnectChip" onclick="closeAllZyroMenus(); connectGoogleWorkspace(true);">
+                  <span id="zyroGwsStatusDot" style="font-size:15px;line-height:1">🔗</span>
+                  <span id="zyroGwsStatusLabel">Connect Google</span>
+                </button>
+                <button type="button" class="zai-plus-item" onclick="closeAllZyroMenus(); openZyroDrivePicker();">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  <span>Document</span>
+                </button>
+                <button type="button" class="zai-plus-item" onclick="closeAllZyroMenus(); toggleZyroVoiceInput();">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                  <span>Voice Input</span>
+                </button>
+              </div>
+            </div>
+            <div class="zai-composer-right">
+              <button type="button" id="zyroVoiceMicBtn" class="zai-mic-btn" onclick="toggleZyroVoiceInput()" title="Voice Input" aria-label="Voice Input">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
               </button>
-              <button type="button" class="zai-plus-item" onclick="closeAllZyroMenus(); openZyroDrivePicker();">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                <span>Document</span>
-              </button>
-              <button type="button" class="zai-plus-item" onclick="closeAllZyroMenus(); toggleZyroVoiceInput();">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-                <span>Bolkar Bhejo (Voice)</span>
+              <button type="button" id="zyroAiSendBtn" class="zai-send-btn" onclick="sendZyroAIMessage()" disabled aria-label="Send">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
               </button>
             </div>
           </div>
-          <textarea id="zyroAiInput" class="zai-input" rows="1" placeholder="Ask Zyro AI anything..." oninput="autoResizeZyroInput(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendZyroAIMessage();}"></textarea>
-          <button type="button" id="zyroVoiceMicBtn" class="zai-mic-btn" onclick="toggleZyroVoiceInput()" title="Bolkar Bhejo (Voice Input)" aria-label="Voice Input">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-          </button>
-          <button type="button" id="zyroAiSendBtn" class="zai-send-btn" onclick="sendZyroAIMessage()" disabled aria-label="Send">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          </button>
         </div>
       </div>
     </div>
@@ -11583,6 +11640,8 @@ function updateNotificationBadge(){
   }).length;
   badge.textContent = count>9?'9+':count;
   badge.style.display = count?'flex':'none';
+  const bellEl = document.getElementById("bellBtn");
+  if(bellEl) bellEl.classList.toggle("has-unread", count > 0);
 }
 function openNotifications(){
   const o = document.getElementById("notificationsOverlay"); if(!o) return;
@@ -22554,7 +22613,11 @@ STRICT MEMORY & PERSONAL DETAILS RULE:
 - ONLY share personal details when the user explicitly asks about themselves, or subtly use one single detail when directly relevant to the exact topic.
 
 VISION / PHOTO ANALYSIS RULE:
-- When the user sends a photo, look closely at the actual image and answer their specific question directly (solve homework, debug screenshots, read text, identify objects, or hype a selfie if it is a selfie).`;
+- When the user sends a photo, look closely at the actual image and answer their specific question directly (solve homework, debug screenshots, read text, identify objects, or hype a selfie if it is a selfie).
+
+BUILT-IN CAPABILITIES & SELF-AWARENESS (CRITICAL):
+- You are a FULL MULTIMODAL AI inside Zyro Play with built-in AI Image Generation, Photo Vision, Voice Input, and Live Google Search.
+- NEVER say "Main ek text-based AI hoon", "Main photo nahi bana sakta", or "mere paas real-time updates nahi hain"! If asked whether you can generate photos, confirm warmly and ask what photo they want.`;
 
 // Gemini secret is intentionally unavailable to browser JavaScript.
 // Kept as a no-op only for older call sites in this file.
@@ -23991,9 +24054,14 @@ async function searchWikimediaHighResImageClient(englishQuery){
 async function generateImage(prompt, returnFullMeta = false){
   const clean = (prompt || "").trim() || "futuristic flying car";
   const englishTranslated = translateHindiPromptClient(clean);
-  const postEndpoints = ["/api/ai/image"];
-  if (typeof VERCEL_API_BASE === "string" && VERCEL_API_BASE) {
+  // Prioritize primary backend (Vercel on GitHub Pages, local API on local/Vercel) so Cloudflare Flux & Gemini Image run FIRST before any fallback!
+  const primaryApiEp = typeof getApiUrl === "function" ? getApiUrl("/api/ai/image") : "/api/ai/image";
+  const postEndpoints = [primaryApiEp];
+  if (typeof VERCEL_API_BASE === "string" && VERCEL_API_BASE && !postEndpoints.includes(VERCEL_API_BASE + "/api/ai/image")) {
     postEndpoints.push(VERCEL_API_BASE + "/api/ai/image");
+  }
+  if (!postEndpoints.includes("/api/ai/image")) {
+    postEndpoints.push("/api/ai/image");
   }
 
   for (const ep of postEndpoints) {
@@ -24306,13 +24374,16 @@ function renderAIHistory(){
             '</button>' +
             '<div class="zai-more-menu">' +
               '<button type="button" class="zai-more-item" onclick="closeAllZyroMenus(); shareZyroReplyToKeep(this)" data-text="' + escapeAttr(m.text) + '">' +
-                '<span>💡</span><span>Keep / Share</span>' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>' +
+                '<span>Share</span>' +
               '</button>' +
               '<button type="button" class="zai-more-item" onclick="closeAllZyroMenus(); saveZyroReplyToGoogleTasks(this)" data-text="' + escapeAttr(m.text) + '">' +
-                '<span>✅</span><span>Save Task</span>' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' +
+                '<span>Save Task</span>' +
               '</button>' +
               '<button type="button" class="zai-more-item" onclick="closeAllZyroMenus(); saveZyroReplyToGoogleDocs(this)" data-text="' + escapeAttr(m.text) + '">' +
-                '<span>📝</span><span>Save to Docs</span>' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>' +
+                '<span>Save to Docs</span>' +
               '</button>' +
             '</div>' +
           '</div>' +
@@ -24349,7 +24420,7 @@ window.copyZyroAIText = copyZyroAIText;
 function autoResizeZyroInput(el){
   if(!el) return;
   el.style.height = "auto";
-  el.style.height = Math.min(el.scrollHeight, 120) + "px";
+  el.style.height = Math.min(el.scrollHeight, 140) + "px";
   const sendBtn = document.getElementById("zyroAiSendBtn");
   if(sendBtn) sendBtn.disabled = !el.value.trim() && !window.__zyroPendingImageDataUrl;
 }
@@ -24786,23 +24857,22 @@ async function shareZyroReplyToKeep(btn){
   if (!text) return;
   const firstLine = text.split("\n")[0].replace(/[*#]/g, "").trim().slice(0, 60) || "Zyro AI Note 💡";
   saveZyroLocalTask({ title: firstLine, notes: text });
+  const shareOrigHtml = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg><span>Share</span>';
   if (navigator.share) {
     try {
       await navigator.share({
         title: firstLine,
         text: text
       });
-      btn.innerHTML = "<span>✅ Shared</span>";
-      setTimeout(() => { if (btn) btn.innerHTML = "<span>💡 Keep / Share</span>"; }, 1800);
+      btn.innerHTML = shareOrigHtml;
       return;
     } catch (err) {}
   }
   if (navigator.clipboard && navigator.clipboard.writeText) {
     await navigator.clipboard.writeText(text).catch(() => {});
   }
-  btn.innerHTML = "<span>✅ Saved & Copied</span>";
-  showToast("💡 Note saved & copied! Google Keep me paste kar sakte ho");
-  setTimeout(() => { if (btn) btn.innerHTML = "<span>💡 Keep / Share</span>"; }, 2000);
+  showToast("✅ Copied to share!");
+  if (btn) btn.innerHTML = shareOrigHtml;
 }
 window.shareZyroReplyToKeep = shareZyroReplyToKeep;
 
@@ -25174,7 +25244,7 @@ async function tryHandleZyroWorkspaceCommand(text, activeChatId, typingId){
 
       const broMsg = (parsed && parsed.broReply) || (syncedToGoogle
         ? "**भाई, एकदम सॉलिड आइडिया है! इसे तेरे Google Tasks और अपनी परमानेंट मेमोरी दोनों में सेव कर लिया है!** ✅🧠🔥"
-        : "**भाई, एकदम सॉलिड आइडिया है! इसे तेरी Tasks लिस्ट और परमानेंट मेमोरी में सेव कर लिया है!** ✅🧠🔥 *(नीचे `💡 Keep / Share` दबाकर सीधे Google Keep में भी भेज सकता है!)*");
+        : "**भाई, एकदम सॉलिड आइडिया है! इसे तेरी Tasks लिस्ट और परमानेंट मेमोरी में सेव कर लिया है!** *(नीचे `Share` दबाकर कहीं भी शेयर कर सकता है!)*");
 
       document.getElementById(typingId)?.remove();
       await pushAIHistory("model", broMsg + "\n\n📝 **Saved Note:** " + title);
@@ -25200,7 +25270,7 @@ async function tryHandleZyroWorkspaceCommand(text, activeChatId, typingId){
       document.getElementById(typingId)?.remove();
       await pushAIHistory(
         "model",
-        "🔐 **भाई, Google Docs बनाने के लिए नीचे दिए गए `🔗 Connect Google` बटन पर एक बार टैप करके परमिशन दे दे!** या फिर नीचे **`💡 Keep / Share`** बटन दबाकर बिना लॉगिन के सीधे Google Keep / Notes में सेव कर ले! 👊🔥"
+        "🔐 **भाई, Google Docs बनाने के लिए `+` मेन्यू से `Connect Google` पर एक बार टैप करके परमिशन दे दे!** या फिर नीचे **`Share`** बटन दबाकर बिना लॉगिन के सीधे शेयर या सेव कर ले! 👊🔥"
       );
       return true;
     }
@@ -25249,7 +25319,6 @@ async function handleZyroAIImageUpload(file){
   if(!isImage){ showToast("❌ Kripya photo chunein"); return; }
   if(file.size > 25*1024*1024){ showToast("❌ 25 MB se chhoti photo chunein"); return; }
 
-  showToast("📷 Photo attach ho rahi hai...");
   try{
     const dataUrl = await compressChatImage(file);
     window.__zyroPendingImageDataUrl = dataUrl;
@@ -25262,7 +25331,6 @@ async function handleZyroAIImageUpload(file){
       autoResizeZyroInput(input);
       input.focus();
     }
-    showToast("✅ Photo attached! Sawal likho ya Send dabao");
   }catch(err){
     console.error(err);
     showToast("❌ Photo load fail");
@@ -25270,7 +25338,7 @@ async function handleZyroAIImageUpload(file){
 }
 window.handleZyroAIImageUpload = handleZyroAIImageUpload;
 
-// ---------- BOLKAR BHEJNE WALA FEATURE (ZERO-CONFLICT SPEECH RECOGNITION + GROQ WHISPER FALLBACK) ----------
+// ---------- VOICE INPUT (HINGLISH + ENGLISH WORDS SUPPORT, ZERO NOISY TOASTS) ----------
 let zyroVoiceRec = null;
 let zyroMediaRecorder = null;
 let zyroAudioChunks = [];
@@ -25279,6 +25347,34 @@ let zyroVoiceSilenceTimer = null;
 let zyroVoiceFinalTranscript = "";
 let zyroVoiceHasSent = false;
 
+function normalizeHinglishVoiceText(rawText){
+  if (!rawText) return "";
+  let s = String(rawText);
+  const replacements = [
+    [/एआई|ए\.आई\.|ए आई/g, "AI"],
+    [/ज़ायरो|जायरो|जीरो एआई/g, "Zyro AI"],
+    [/फोटो|फ़ोटो/g, "photo"],
+    [/इमेज/g, "image"],
+    [/ऐप|एप/g, "app"],
+    [/गूगल/g, "Google"],
+    [/यूट्यूब/g, "YouTube"],
+    [/इंस्टाग्राम/g, "Instagram"],
+    [/व्हाट्सएप|व्हाट्सऐप/g, "WhatsApp"],
+    [/सीएम|सी\.एम\./g, "CM"],
+    [/पीएम|पी\.एम\./g, "PM"],
+    [/बीजीएमआई/g, "BGMI"],
+    [/वीडियो/g, "video"],
+    [/रील्स/g, "reels"],
+    [/रील/g, "reel"],
+    [/सर्च/g, "search"],
+    [/कोड/g, "code"]
+  ];
+  for (const [pat, rep] of replacements) {
+    s = s.replace(pat, rep);
+  }
+  return s.replace(/\s+/g, " ").trim();
+}
+
 async function startZyroMediaRecorderFallback(){
   const micBtn = document.getElementById("zyroVoiceMicBtn");
   const input = document.getElementById("zyroAiInput");
@@ -25286,7 +25382,6 @@ async function startZyroMediaRecorderFallback(){
     zyroIsRecordingVoice = false;
     if (micBtn) micBtn.classList.remove("recording");
     if (input) input.placeholder = "Ask Zyro AI anything...";
-    showToast("⚠️ Is browser me Mic supported nahi hai!");
     return;
   }
   try {
@@ -25313,14 +25408,13 @@ async function startZyroMediaRecorderFallback(){
         const blob = new Blob(zyroAudioChunks, { type: zyroMediaRecorder.mimeType || "audio/webm" });
         if (blob.size < 600) {
           if (input) input.placeholder = "Ask Zyro AI anything...";
-          showToast("🎙️ Awaaz thodi clear bolkar dobara try karo!");
           return;
         }
         const reader = new FileReader();
         reader.onloadend = async () => {
           const base64Data = reader.result;
           if (!base64Data) return;
-          if (input) input.placeholder = "🎙️ Awaaz samajh raha hai...";
+          if (input) input.placeholder = "Listening...";
           const endpoints = [getApiUrl("/api/ai/transcribe"), VERCEL_API_BASE + "/api/ai/transcribe"];
           const uniqueEps = Array.from(new Set(endpoints));
           for (const ep of uniqueEps) {
@@ -25336,7 +25430,7 @@ async function startZyroMediaRecorderFallback(){
               if (res && res.ok) {
                 const data = await res.json().catch(() => null);
                 if (data && data.success && data.text && input) {
-                  input.value = data.text.trim();
+                  input.value = normalizeHinglishVoiceText(data.text);
                   input.placeholder = "Ask Zyro AI anything...";
                   autoResizeZyroInput(input);
                   recordZyroModelUsage("Groq Whisper-v3-Turbo", 190);
@@ -25350,7 +25444,6 @@ async function startZyroMediaRecorderFallback(){
             } catch (err) {}
           }
           if (input) input.placeholder = "Ask Zyro AI anything...";
-          showToast("⚠️ Awaaz clear nahi suni gayi, dobara bolo!");
         };
         reader.readAsDataURL(blob);
       } catch (err) {
@@ -25363,7 +25456,6 @@ async function startZyroMediaRecorderFallback(){
     zyroIsRecordingVoice = false;
     if (micBtn) micBtn.classList.remove("recording");
     if (input) input.placeholder = "Ask Zyro AI anything...";
-    showToast("⚠️ Mic permission allow karo भाई!");
   }
 }
 
@@ -25384,16 +25476,16 @@ async function toggleZyroVoiceInput(){
 
   if (micBtn) micBtn.classList.add("recording");
   if (input) {
-    input.placeholder = "🎙️ Bolte raho भाई... (Listening...)";
+    input.placeholder = "Listening...";
   }
-  showToast("🎙️ Mic ON: Bolo aur rukne par apne-aap send ho jayega!");
 
   // IMPORTANT: NEVER run SpeechRecognition and getUserMedia() simultaneously (causes Android mic hardware conflict!)
+  // Using "en-IN" recognizes natural Indian Hinglish & English words (e.g. "AI", "photo", "Google", "CM") cleanly in English script!
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SpeechRec) {
     try {
       zyroVoiceRec = new SpeechRec();
-      zyroVoiceRec.lang = "hi-IN";
+      zyroVoiceRec.lang = "en-IN";
       zyroVoiceRec.continuous = true;
       zyroVoiceRec.interimResults = true;
       zyroVoiceRec.maxAlternatives = 1;
@@ -25409,7 +25501,7 @@ async function toggleZyroVoiceInput(){
             interimPart += piece;
           }
         }
-        zyroVoiceFinalTranscript = (finalPart + interimPart).replace(/\s+/g, " ").trim();
+        zyroVoiceFinalTranscript = normalizeHinglishVoiceText((finalPart + interimPart).replace(/\s+/g, " ").trim());
         if (input && zyroVoiceFinalTranscript) {
           input.value = zyroVoiceFinalTranscript;
           autoResizeZyroInput(input);
@@ -25429,7 +25521,6 @@ async function toggleZyroVoiceInput(){
           zyroIsRecordingVoice = false;
           if (micBtn) micBtn.classList.remove("recording");
           if (input) input.placeholder = "Ask Zyro AI anything...";
-          showToast("⚠️ Mic permission allow karo भाई!");
           return;
         }
         // If browser speech service fails (network/audio-capture) and no text yet, switch cleanly to Whisper recorder!
@@ -25478,16 +25569,14 @@ function stopZyroVoiceInput(autoTriggered = false){
 
   // Auto-send captured speech transcript once cleanly
   setTimeout(() => {
-    const captured = (input ? input.value.trim() : "") || zyroVoiceFinalTranscript;
+    const captured = normalizeHinglishVoiceText((input ? input.value.trim() : "") || zyroVoiceFinalTranscript);
     if (captured.length >= 1 && !zyroVoiceHasSent) {
-      if (input && !input.value.trim()) {
+      if (input) {
         input.value = captured;
         autoResizeZyroInput(input);
       }
       zyroVoiceHasSent = true;
       sendZyroAIMessage();
-    } else if (!autoTriggered && !zyroVoiceHasSent) {
-      showToast("🎙️ Koi awaaz nahi suni gayi, mic dabakar dobara bolo!");
     }
   }, 220);
 }
@@ -25523,7 +25612,7 @@ async function sendZyroAIMessage(){
       box.insertAdjacentHTML("beforeend",
         '<div class="zai-msg-ai" id="' + typingId + '" style="margin-top:16px">' +
           '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
-          '<div class="zai-ai-body" style="color:#a5b4fc;font-style:italic">✨ Zyro AI photo dekh raha hai...</div>' +
+          '<div class="zai-ai-body" style="color:#a5b4fc;font-style:italic">✨ Zyro AI is thinking...</div>' +
         '</div>');
       if(scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
     }
@@ -25576,7 +25665,9 @@ async function sendZyroAIMessage(){
   }
 
   const lower = text.toLowerCase();
-  const isImageRequest = lower.startsWith("create image:") ||
+  const isCapabilityQuestion = /\b(kya\s*tum|can\s*you|do\s*you|tum\s*photo\s*bana\s*sakte|photo\s*bana\s*sakte|image\s*bana\s*sakte|photo\s*generate\s*kar\s*sakte)\b/i.test(lower);
+  const isImageRequest = !isCapabilityQuestion && (
+                         lower.startsWith("create image:") ||
                          lower.includes("photo bana") ||
                          lower.includes("image bana") ||
                          lower.includes("tasveer bana") ||
@@ -25587,7 +25678,7 @@ async function sendZyroAIMessage(){
                          lower.includes("image generate") ||
                          lower.includes("generate photo") ||
                          lower.includes("generate image") ||
-                         /फोटो बना|इमेज बना|तस्वीर बना|चित्र बना|उड़ती हुई कार बना/.test(text);
+                         /फोटो बना|इमेज बना|तस्वीर बना|चित्र बना|उड़ती हुई कार बना/.test(text));
 
   const typingId = "zai-loading-" + Date.now();
   const loadingMsg = isImageRequest ? "✨ Generating your image..." : "✨ Zyro AI is thinking...";
@@ -25602,7 +25693,7 @@ async function sendZyroAIMessage(){
 
   if(isImageRequest){
     const promptClean = text.replace(/create image:/i, "")
-      .replace(/photo banao|photo bana do|photo bana|image generate|generate image|generate photo|image banao|tasveer banao|tasvir banao|picture banao|drawing banao|की फोटो बनाओ|फोटो बनाओ|इमेज बनाओ|तस्वीर बनाओ/gi, "").trim() || text;
+      .replace(/photo banakar do|photo bana kar do|photo bana do|photo banao|photo bana|image banakar do|image bana kar do|image generate|generate image|generate photo|image banao|tasveer banao|tasvir banao|picture banao|drawing banao|की फोटो बनाओ|फोटो बनाओ|फोटो बनाकर दो|इमेज बनाओ|तस्वीर बनाओ/gi, "").trim() || text;
     try{
       const imgMeta = await generateImage(promptClean, true);
       const imageUrl = typeof imgMeta === "string" ? imgMeta : imgMeta.imageUrl;

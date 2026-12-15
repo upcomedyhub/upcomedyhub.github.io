@@ -99,6 +99,13 @@ DATE & TIME RULE:
 VISION / PHOTO ANALYSIS RULE:
 - When the user sends a photo, look closely at the actual image and answer the user's specific question directly (solve homework, debug screenshots, identify objects, read text, or hype a selfie/outfit if it's a selfie). Never guess or give a generic selfie compliment for a non-selfie image.
 
+BUILT-IN CAPABILITIES & SELF-AWARENESS (CRITICAL — NEVER DENY THESE!):
+- You are a FULL MULTIMODAL AI inside Zyro Play with these built-in powers:
+  1. AI Image Generation: You CAN generate high-quality AI photos/images whenever the user asks (e.g., "photo bana do", "image generate karo"). NEVER say "Main ek text-based AI hoon", "Main photo/image nahi bana sakta", or "I am a text-only AI"! If the user asks "Kya tum photo bana sakte ho?", reply enthusiastically ("Haan bhai, bilkul! Bas batao kaisi photo banwani hai ✨").
+  2. Photo Vision: You CAN see and analyze photos uploaded by the user.
+  3. Live Google Search: You have access to live Google Search via Gemini for latest news, current CM/PM/leaders, elections, cricket scores, prices, weather, and up-to-date 2025–2026+ facts. NEVER claim "mere paas real-time updates nahi hain" when live search data is provided or available.
+  4. Voice Input & Google Tools: Users can talk to you by voice and save/share replies.
+
 PLATFORM & SAFETY RULES (ONLY WHEN RELEVANT OR ASKED):
 - Do NOT randomly mention UPComedyHub/Zyro Play or the team unless asked.
 - App Identity: This app is **Zyro Play (UPComedyHub)**, created & developed by **Mayank Bhai**. If the user asks who developed this app, what this app's name is, or says "Main is app ka developer hun", answer naturally and warmly in Hinglish like a real buddy (never repeat a robotic canned template).
@@ -912,15 +919,32 @@ function evaluateDeterministicAppIntelligence(rawPrompt, appState = {}) {
   return { matched: false, reply: '', toolActions: [] };
 }
 
-function shouldUseWebSearch(promptText) {
+function shouldUseWebSearch(promptText, history) {
   if (!promptText) return false;
-  const t = promptText.toLowerCase();
+  const t = String(promptText).toLowerCase();
   // Do not trigger web search for internal Zyro Play app commands
-  if (/\b(dark mode|light mode|profile|username|fun zone|notification|settings|zyro|gyro|poll|coin wallet)\b/i.test(t)) {
+  if (/\b(dark mode|light mode|profile|username|fun zone|notification|settings|zyro|gyro|poll|coin wallet)\b/i.test(t) &&
+      !/\b(google\s*search|live\s*search|search\s*kar|news|score|weather|cm|pm|chief\s*minister|prime\s*minister)\b/i.test(t)) {
     return false;
   }
-  // Only trigger slow Google Search grounding when user explicitly asks for real-time/live/today's info
-  return /\b(news|खबर|खबरें|ताज़ा|ताजा|latest|today|aaj ki|aaj ka|weather|mausam|मौसम|live score|cricket score|ipl score|match score|bitcoin price|stock price|share price|gold rate|breaking news|current affairs|2026)\b/i.test(t);
+
+  // Trigger live Google Search via Gemini for real-time news, current leaders/officeholders, elections, prices, scores, weather, releases, or explicit search requests
+  const liveDirectRegex = /\b(news|latest|today|aaj\s*ki|aaj\s*ka|weather|mausam|temperature|barish|live\s*score|cricket\s*score|ipl|match\s*score|world\s*cup|bitcoin|btc|crypto|stock\s*price|share\s*price|gold\s*rate|petrol|diesel|nifty|sensex|breaking\s*news|current\s*affairs|present|current|currently|abhi\s*kaun|abhi\s*kya|ab\s*kaun|cm|chief\s*minister|pm|prime\s*minister|president|governor|minister|mantri|mukhyamantri|pradhanmantri|rashtrapati|election|chunav|winner|champion|ceo|captain|coach|release\s*date|box\s*office|collection|2025|2026|2027|trending|viral|google\s*search|live\s*search|web\s*search|search\s*kar|search\s*karke|net\s*par|internet\s*par|online\s*check|check\s*karo|check\s*kar|confirm\s*kar|verify\s*kar|live\s*update|real[\s-]*time)\b|खबर|खबरें|ताज़ा|ताजा|मौसम|चुनाव|मुख्यमंत्री|प्रधानमंत्री|अभी कौन|ताजा अपडेट|गूगल सर्च|सर्च करके/i;
+  if (liveDirectRegex.test(t)) {
+    return true;
+  }
+
+  // Follow-up verification check: e.g. user challenges or follows up on a recent live-fact turn ("Nahi vijay Thalapathi hai", "dekhlo", "galat hai")
+  if (Array.isArray(history) && history.length > 0) {
+    const recentText = history.slice(-3).map(h => String(h?.text || h?.parts?.[0]?.text || '')).join(' ').toLowerCase();
+    const isRecentLiveTopic = /\b(cm|chief\s*minister|pm|prime\s*minister|president|election|chunav|2025|2026|2027|news|score|ipl|match|weather|price|rate|winner|minister)\b/i.test(recentText);
+    const isFollowUpChallenge = /\b(nahi|galat|wrong|no|hai|hain|ban\s*gaye|bana|bana\s*hai|dekhlo|dekh\s*lo|pata\s*kar|check|confirm|sach|sahi)\b/i.test(t);
+    if (isRecentLiveTopic && isFollowUpChallenge) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function isAppRelatedQuery(promptText) {
@@ -932,19 +956,19 @@ function isAppRelatedQuery(promptText) {
 // SMART ROUTER & MULTI-AGENT PIPELINE (TURBO LOW-LATENCY EDITION)
 // =====================================================
 
-function classifySmartRouterLane(promptText, hasImage, detMatched) {
+function classifySmartRouterLane(promptText, hasImage, detMatched, history) {
   if (hasImage) return 'vision_gemini';
   if (detMatched) return 'app_intelligence';
   const t = cleanText(promptText || '', 2000).toLowerCase();
   if (!t) return 'fast_chat';
 
-  if (isAppRelatedQuery(t)) {
-    return 'app_intelligence';
+  // Live Real-Time Search -> Direct Gemini Google Search Grounding (checked BEFORE app_intelligence if explicit search/news)
+  if (shouldUseWebSearch(t, history)) {
+    return 'live_research_3_agent';
   }
 
-  // Live Real-Time Search -> 3-Agent Loop (Agent 1 Gemini Live Search -> Agent 2 Thinker -> Agent 3 Reviewer)
-  if (shouldUseWebSearch(t)) {
-    return 'live_research_3_agent';
+  if (isAppRelatedQuery(t)) {
+    return 'app_intelligence';
   }
 
   // Deep Coding / Logic / Script / Math -> Fast 2-Agent Coding Loop
@@ -1093,30 +1117,77 @@ async function callCloudflareWorkersAIChat({ prompt, contextPrefix, liveAppState
   return null;
 }
 
-// AGENT 1: Live Researcher (Gemini 2.5 Flash with thinkingBudget: 0 for ultra-fast search)
-async function runAgent1GeminiLiveResearcher({ prompt, ai, needWebSearch }) {
+// AGENT 1: Live Researcher (Gemini with Live Google Search Grounding)
+async function runAgent1GeminiLiveResearcher({ prompt, ai, needWebSearch, history }) {
   if (!ai) return '';
-  const searchPrompt = `Extract concise, accurate live facts/points (under 120 words) to answer: "${cleanText(prompt, 800)}"`;
+  const recentCtx = Array.isArray(history) && history.length
+    ? history.slice(-3).map(h => `${h.role === 'user' ? 'User' : 'AI'}: ${cleanText(h.text || h?.parts?.[0]?.text || '', 200)}`).join('\n')
+    : '';
+  const searchPrompt = `${recentCtx ? `Recent conversation:\n${recentCtx}\n\n` : ''}Use live Google Search right now to verify and extract concise, up-to-date, accurate real-time facts (under 140 words) for today to answer: "${cleanText(prompt, 800)}"`;
 
-  try {
-    const config = {
-      temperature: 0.2,
-      thinkingConfig: { thinkingBudget: 0 }
-    };
-    if (needWebSearch) {
-      config.tools = [{ googleSearch: {} }];
+  const searchModels = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
+  for (const m of searchModels) {
+    try {
+      const config = {
+        temperature: 0.2
+      };
+      if (needWebSearch) {
+        config.tools = [{ googleSearch: {} }];
+      }
+      const res = await ai.models.generateContent({
+        model: m,
+        contents: searchPrompt,
+        config
+      });
+      const text = cleanText(res?.text || '', 1800);
+      if (text) return text;
+    } catch (e) {
+      console.warn(`Agent 1 (${m}) notice:`, e?.message || e);
     }
-    const res = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: searchPrompt,
-      config
-    });
-    const text = cleanText(res?.text || '', 1800);
-    if (text) return text;
-  } catch (e) {
-    console.warn('Agent 1 (Gemini 2.5 Flash) notice:', e?.message || e);
   }
   return '';
+}
+
+// DIRECT GEMINI LIVE GOOGLE SEARCH RESPONDER (Answers directly in Zyro AI's Hinglish voice using verified Google Search results!)
+async function runDirectGeminiLiveSearchReply({ prompt, ai, contextPrefix, liveAppStateBlock, priorHistory, systemInstruction }) {
+  if (!ai) return null;
+  const priorTurns = normalizeHistoryForGemini(priorHistory);
+  const liveSysInstruction = `${systemInstruction}\n\nLIVE GOOGLE SEARCH MODE (CRITICAL):\n- ALWAYS run Google Search to verify today's latest, real-time facts (current CM/PM/leaders, recent elections, scores, news, prices, dates).\n- Trust the live Google Search results 100% over any old training data.\n- Reply directly in Zyro AI's crisp, friendly Hinglish style (1 to 4 clear sentences). NEVER say "mere paas real-time updates nahi hain".`;
+
+  const contents = [
+    ...priorTurns,
+    {
+      role: 'user',
+      parts: [{ text: `${contextPrefix}${liveAppStateBlock}User Message: ${prompt}` }]
+    }
+  ];
+
+  const searchModels = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
+  for (const m of searchModels) {
+    try {
+      const res = await ai.models.generateContent({
+        model: m,
+        contents,
+        config: {
+          systemInstruction: liveSysInstruction,
+          temperature: 0.35,
+          tools: [{ googleSearch: {} }]
+        }
+      });
+      const text = cleanText(res?.text || '', 12000);
+      if (text && text.length >= 4) {
+        return {
+          text,
+          toolActions: [],
+          pipeline: 'gemini-live-google-search',
+          agentsUsed: [`Gemini Live Google Search (${m})`]
+        };
+      }
+    } catch (e) {
+      console.warn(`Direct Gemini Live Search (${m}) notice:`, e?.message || e);
+    }
+  }
+  return null;
 }
 
 // AGENT 2: Deep Thinker / Coder (Smart Model Picker: DeepSeek R1 70B for Logic/Math, Qwen 2.5 Coder 32B for Code, Llama 3.3 70B for Chat)
@@ -1270,47 +1341,68 @@ async function generateCloudflareFluxImage(enhancedPrompt) {
     throw new Error('CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN is not configured');
   }
 
-  const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`;
-  const response = await fetchWithTimeout(
-    cfUrl,
-    {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        prompt: cleanText(enhancedPrompt, 800),
-        num_steps: 4
-      })
-    },
-    15000
-  );
+  const cfImageModels = [
+    { id: '@cf/black-forest-labs/flux-1-schnell', body: { prompt: cleanText(enhancedPrompt, 800), num_steps: 4 } },
+    { id: '@cf/bytedance/stable-diffusion-xl-lightning', body: { prompt: cleanText(enhancedPrompt, 800) } },
+    { id: '@cf/stabilityai/stable-diffusion-xl-base-1.0', body: { prompt: cleanText(enhancedPrompt, 800) } }
+  ];
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`Cloudflare Flux API error (${response.status}): ${cleanText(errText, 200)}`);
-  }
+  let lastErr = null;
+  for (const m of cfImageModels) {
+    try {
+      const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${m.id}`;
+      const response = await fetchWithTimeout(
+        cfUrl,
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(m.body)
+        },
+        22000
+      );
 
-  const contentType = (response.headers.get('content-type') || '').toLowerCase();
-  if (contentType.includes('application/json')) {
-    const json = await response.json();
-    const base64Img = json?.result?.image || json?.image || '';
-    if (base64Img && typeof base64Img === 'string') {
-      return base64Img.startsWith('data:image')
-        ? base64Img
-        : `data:image/jpeg;base64,${base64Img}`;
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        lastErr = new Error(`Cloudflare ${m.id} error (${response.status}): ${cleanText(errText, 200)}`);
+        continue;
+      }
+
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('application/json')) {
+        const json = await response.json();
+        const base64Img = json?.result?.image || json?.image || '';
+        if (base64Img && typeof base64Img === 'string') {
+          return {
+            dataUrl: base64Img.startsWith('data:image')
+              ? base64Img
+              : `data:image/jpeg;base64,${base64Img}`,
+            modelId: m.id
+          };
+        }
+        lastErr = new Error(`Cloudflare ${m.id} JSON missing base64 image`);
+        continue;
+      }
+
+      const arrayBuffer = await response.arrayBuffer();
+      const base64 = Buffer.from(arrayBuffer).toString('base64');
+      if (!base64 || arrayBuffer.byteLength < 4000) {
+        lastErr = new Error(`Cloudflare ${m.id} returned empty image buffer`);
+        continue;
+      }
+      const mime = contentType.includes('png') ? 'image/png' : 'image/jpeg';
+      return {
+        dataUrl: `data:${mime};base64,${base64}`,
+        modelId: m.id
+      };
+    } catch (e) {
+      lastErr = e;
     }
-    throw new Error('Cloudflare JSON response did not include base64 image');
   }
 
-  const arrayBuffer = await response.arrayBuffer();
-  const base64 = Buffer.from(arrayBuffer).toString('base64');
-  if (!base64) {
-    throw new Error('Cloudflare returned empty image buffer');
-  }
-  const mime = contentType.includes('png') ? 'image/png' : 'image/jpeg';
-  return `data:${mime};base64,${base64}`;
+  throw lastErr || new Error('Cloudflare image generation failed');
 }
 
 // =====================================================
@@ -1819,12 +1911,33 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     throw new Error('No AI keys configured');
   }
 
-  const routerLane = classifySmartRouterLane(prompt, false, false);
+  const routerLane = classifySmartRouterLane(prompt, false, false, history);
 
   const appQuery = isAppRelatedQuery(prompt);
   const liveAppStateBlock = (appQuery && appState && typeof appState === 'object')
     ? `[LIVE ZYRO PLAY APP STATE]\n${JSON.stringify(appState)}\n[END LIVE APP STATE]\n\n`
     : '';
+
+  // =====================================================
+  // 1B. DIRECT GEMINI LIVE GOOGLE SEARCH LANE (REAL-TIME FACTS, CM/PM, NEWS, SCORES, WEATHER)
+  // =====================================================
+  if (routerLane === 'live_research_3_agent' && ai) {
+    try {
+      const liveDirectResult = await runDirectGeminiLiveSearchReply({
+        prompt,
+        ai,
+        contextPrefix,
+        liveAppStateBlock,
+        priorHistory: history,
+        systemInstruction: UPCH_SYSTEM_PROMPT
+      });
+      if (liveDirectResult && liveDirectResult.text) {
+        return liveDirectResult;
+      }
+    } catch (liveErr) {
+      console.warn('Direct Gemini live search lane notice:', liveErr?.message || liveErr);
+    }
+  }
 
   // =====================================================
   // 2. MULTI-AGENT GROQ + GEMINI PIPELINE (TEXT-ONLY — PHOTOS ALREADY ROUTED TO GEMINI VISION ABOVE)
@@ -1859,12 +1972,17 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         researchBrief = await runAgent1GeminiLiveResearcher({
           prompt,
           ai,
-          needWebSearch: true
+          needWebSearch: true,
+          history
         });
         if (researchBrief) {
           agentsUsed.push('Agent 1: Gemini Live Search');
         }
       }
+
+      const activeSysPrompt = researchBrief
+        ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT: Trust [AGENT 1 LIVE GOOGLE SEARCH DATA] 100% over your old training knowledge. Answer directly using those live facts.`
+        : UPCH_SYSTEM_PROMPT;
 
       const draftReply = await runAgent2GroqDeepThinker({
         prompt,
@@ -1872,7 +1990,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         contextPrefix,
         liveAppStateBlock,
         priorHistory: history,
-        systemInstruction: UPCH_SYSTEM_PROMPT
+        systemInstruction: activeSysPrompt
       });
       agentsUsed.push('Agent 2: Groq Llama-3.3-70B');
 
@@ -1945,7 +2063,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   ];
 
   let lastError = null;
-  const useSearch = shouldUseWebSearch(prompt);
+  const useSearch = shouldUseWebSearch(prompt, history);
   const fnDeclarations = (!useSearch && appQuery && Type) ? buildZyroFunctionDeclarations(Type) : [];
   const activeSystemInstruction = appQuery
     ? `${UPCH_SYSTEM_PROMPT}\n\n[ZYRO PLAY APP KNOWLEDGE BASE]\n${JSON.stringify(ZYRO_APP_KNOWLEDGE)}`
@@ -1955,10 +2073,10 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     try {
       const config = {
         systemInstruction: activeSystemInstruction,
-        temperature: 0.65
+        temperature: useSearch ? 0.35 : 0.65
       };
 
-      if (model.startsWith('gemini-2.5')) {
+      if (model.startsWith('gemini-2.5') && !useSearch) {
         config.thinkingConfig = { thinkingBudget: 0 };
       }
 
@@ -2385,7 +2503,11 @@ async function handleZyroAIChatRequest(req, res) {
       appState
     });
 
-    const text = typeof aiRes === 'string' ? aiRes : (aiRes?.text || '');
+    let text = typeof aiRes === 'string' ? aiRes : (aiRes?.text || '');
+    // Safeguard: Never let any LLM (Llama/Groq/Cloudflare) falsely claim Zyro AI is text-only or cannot generate photos!
+    if (/(text[\s-]*based\s*ai|text[\s-]*only\s*ai|sirf\s*text\s*(mein|me)\s*baat|photo\s*nah[iī]n?\s*bana\s*sakta|image\s*nah[iī]n?\s*bana\s*sakta|tasveer\s*nah[iī]n?\s*bana\s*sakta|cannot\s*(generate|create|make)\s*(images|photos)|can'?t\s*(generate|create|make)\s*(images|photos))/i.test(text)) {
+      text = 'Haan bhai, bilkul! Mere paas built-in AI photo generator, photo vision aur live Google search sab hai — bas batao kaisi photo banwani hai ya kya help chahiye! ✨';
+    }
     const toolActions = Array.isArray(aiRes?.toolActions) ? aiRes.toolActions : [];
     const pipeline = aiRes?.pipeline || 'gemini';
     const agentsUsed = Array.isArray(aiRes?.agentsUsed) ? aiRes.agentsUsed : [];
@@ -2483,7 +2605,7 @@ app.post('/api/ai/transcribe', async (req, res) => {
         const form = new FormData();
         form.append('file', new Blob([audioBuffer], { type: mimeType }), `voice.${ext}`);
         form.append('model', 'whisper-large-v3-turbo');
-        form.append('prompt', 'Hinglish, Hindi, English conversation with Zyro AI');
+        form.append('prompt', 'Natural Indian Hinglish conversation written in Roman/Latin script. Keep English words like AI, Zyro AI, photo, image, app, Google, YouTube, BGMI, CM, PM, video, reels, search, code in exact English spelling.');
         form.append('response_format', 'json');
 
         const wRes = await fetchWithTimeout(
@@ -2527,7 +2649,7 @@ app.post('/api/ai/transcribe', async (req, res) => {
               role: 'user',
               parts: [
                 { inlineData: { mimeType, data: base64Clean } },
-                { text: 'Transcribe this spoken audio accurately in Hinglish, Hindi, or English. Output ONLY the transcribed words, nothing else.' }
+                { text: 'Transcribe this spoken audio accurately in natural Indian Hinglish (Latin/Roman script) or English. Keep all English words like AI, photo, app, Google, CM, PM, BGMI in exact English spelling. Output ONLY the transcribed words, nothing else.' }
               ]
             }
           ],
@@ -2630,23 +2752,27 @@ async function handleMultiAgentImageRequest(req, res) {
     enhancedPrompt = await enhanceImagePromptWithAI(rawPrompt);
   } catch (e) {}
 
-  // Step 2A: Image Creator (Cloudflare Workers AI: @cf/black-forest-labs/flux-1-schnell)
+  // Step 2A (PRIMARY — HIGHEST QUALITY, ZERO WATERMARK): Cloudflare Workers AI (Flux-1-Schnell -> SDXL Lightning -> SDXL Base)
   const cfImgCreds = getCloudflareCredentials();
   if (cfImgCreds.configured) {
     try {
-      const base64DataUrl = await generateCloudflareFluxImage(enhancedPrompt);
-      return res.json({
-        success: true,
-        prompt: rawPrompt,
-        enhancedPrompt,
-        imageUrl: base64DataUrl,
-        provider: 'cloudflare-flux-1-schnell',
-        pipeline: ['Step 1: Groq Prompt Enhancer', 'Step 2: Cloudflare Flux-1-Schnell']
-      });
-    } catch (cfErr) {}
+      const cfResult = await generateCloudflareFluxImage(enhancedPrompt);
+      if (cfResult && cfResult.dataUrl) {
+        return res.json({
+          success: true,
+          prompt: rawPrompt,
+          enhancedPrompt,
+          imageUrl: cfResult.dataUrl,
+          provider: cfResult.modelId.includes('flux') ? 'cloudflare-flux-1-schnell' : 'cloudflare-sdxl',
+          pipeline: ['Step 1: AI Prompt Enhancer', `Step 2: Cloudflare (${cfResult.modelId.split('/').pop()})`]
+        });
+      }
+    } catch (cfErr) {
+      console.warn('Cloudflare image primary notice:', cfErr?.message || cfErr);
+    }
   }
 
-  // Step 2B: Gemini Native Image Generation (gemini-2.5-flash-image) if a valid AIza GEMINI_API_KEY is present
+  // Step 2B (SECONDARY — HIGH QUALITY, ZERO WATERMARK): Google Gemini Native Image Generation
   const geminiKey = getValidGeminiApiKey();
   if (geminiKey) {
     try {
@@ -2655,25 +2781,37 @@ async function handleMultiAgentImageRequest(req, res) {
         apiKey: geminiKey,
         httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
       });
-      const gImgRes = await ai.models.generateContent({
-        model: 'gemini-2.5-flash-image',
-        contents: enhancedPrompt
-      });
-      const parts = gImgRes?.candidates?.[0]?.content?.parts || [];
-      for (const part of parts) {
-        if (part?.inlineData?.data) {
-          const mime = part.inlineData.mimeType || 'image/png';
-          return res.json({
-            success: true,
-            prompt: rawPrompt,
-            enhancedPrompt,
-            imageUrl: `data:${mime};base64,${part.inlineData.data}`,
-            provider: 'gemini-2.5-flash-image',
-            pipeline: ['Step 1: AI Prompt Enhancer', 'Step 2: Gemini Flash Image']
+      const geminiImgModels = ['gemini-2.5-flash-image', 'gemini-3.1-flash-lite-image'];
+      for (const imgModel of geminiImgModels) {
+        try {
+          const gImgRes = await ai.models.generateContent({
+            model: imgModel,
+            contents: `Generate a high-quality, ultra-detailed photorealistic image of: ${enhancedPrompt}`,
+            config: {
+              responseModalities: ['IMAGE', 'TEXT']
+            }
           });
+          const parts = gImgRes?.candidates?.[0]?.content?.parts || [];
+          for (const part of parts) {
+            if (part?.inlineData?.data) {
+              const mime = part.inlineData.mimeType || 'image/png';
+              return res.json({
+                success: true,
+                prompt: rawPrompt,
+                enhancedPrompt,
+                imageUrl: `data:${mime};base64,${part.inlineData.data}`,
+                provider: imgModel,
+                pipeline: ['Step 1: AI Prompt Enhancer', `Step 2: Gemini Image (${imgModel})`]
+              });
+            }
+          }
+        } catch (modelErr) {
+          console.warn(`Gemini image (${imgModel}) notice:`, modelErr?.message || modelErr);
         }
       }
-    } catch (gErr) {}
+    } catch (gErr) {
+      console.warn('Gemini image generation notice:', gErr?.message || gErr);
+    }
   }
 
   // Step 2C: Try Pollinations server-side (with POLLINATIONS_API_KEY if configured) and verify it is NOT the 44,976-byte rate-limit banner

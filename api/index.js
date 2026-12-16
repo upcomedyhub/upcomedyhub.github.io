@@ -129,7 +129,7 @@ function cleanEnvKey(rawVal) {
     .trim();
 }
 
-function getRawGeminiEnvCandidate() {
+function getAllGeminiEnvCandidates() {
   const candidates = [
     process.env.GEMINI_API_KEY,
     process.env.GEMINI_KEY,
@@ -140,19 +140,32 @@ function getRawGeminiEnvCandidate() {
     process.env.NEXT_PUBLIC_GEMINI_API_KEY,
     process.env.GOOGLE_GENERATIVE_AI_API_KEY
   ];
-  for (const val of candidates) {
-    const cleaned = cleanEnvKey(val || '').replace(/^[A-Z0-9_]+\s*=\s*/i, '').trim();
-    if (cleaned) return cleaned;
-  }
+  return candidates
+    .map(val => cleanEnvKey(val || '').replace(/^[A-Z0-9_]+\s*=\s*/i, '').trim())
+    .filter(Boolean);
+}
+
+function getRawGeminiEnvCandidate() {
+  const list = getAllGeminiEnvCandidates();
+  return list.length ? list[0] : '';
+}
+
+function extractValidGeminiKeyFromString(raw) {
+  if (!raw) return '';
+  // Support both Google AI Studio / Vertex Express "AQ...." keys (note: contain dots) and legacy "AIza..." keys
+  const aqMatch = raw.match(/AQ\.[A-Za-z0-9._-]{16,}/);
+  if (aqMatch && aqMatch[0]) return aqMatch[0];
+  const aizaMatch = raw.match(/AIza[A-Za-z0-9_-]{20,}/);
+  if (aizaMatch && aizaMatch[0]) return aizaMatch[0];
   return '';
 }
 
 function getValidGeminiApiKey() {
-  const raw = getRawGeminiEnvCandidate();
-  if (!raw) return '';
-  // Standard Google AI Studio Gemini API keys start with "AIza". Extract cleanly even if extra text/whitespace was pasted.
-  const match = raw.match(/AIza[A-Za-z0-9_-]{20,}/);
-  if (match && match[0]) return match[0];
+  const list = getAllGeminiEnvCandidates();
+  for (const candidate of list) {
+    const valid = extractValidGeminiKeyFromString(candidate);
+    if (valid) return valid;
+  }
   return '';
 }
 
@@ -579,6 +592,43 @@ async function getGoogleGenAISDK() {
 async function getGoogleGenAIClass() {
   const sdk = await getGoogleGenAISDK();
   return sdk.GoogleGenAI;
+}
+
+// Smart Gemini Client Builder: supports BOTH "AQ." (Vertex Express -> Standard auto-fallback) and "AIza..." keys!
+async function createGeminiClientBundle(apiKey) {
+  if (!apiKey) return { primary: null, clients: [], isAQKey: false, Type: null };
+  const sdk = await getGoogleGenAISDK();
+  const isAQKey = apiKey.startsWith('AQ.');
+  const headers = { 'User-Agent': 'aistudio-build' };
+  const clients = [];
+
+  if (isAQKey) {
+    try {
+      clients.push(new sdk.GoogleGenAI({
+        vertexai: true,
+        apiKey,
+        httpOptions: { headers }
+      }));
+    } catch (e) {}
+    try {
+      clients.push(new sdk.GoogleGenAI({
+        apiKey,
+        httpOptions: { headers }
+      }));
+    } catch (e) {}
+  } else {
+    clients.push(new sdk.GoogleGenAI({
+      apiKey,
+      httpOptions: { headers }
+    }));
+  }
+
+  return {
+    primary: clients[0] || null,
+    clients,
+    isAQKey,
+    Type: sdk.Type
+  };
 }
 
 // =====================================================
@@ -1054,7 +1104,7 @@ async function callGroqChatCompletion({ model, systemPrompt, userPrompt, message
 }
 
 // Cloudflare Workers AI Text Chat Completion (Uses the user's CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN!)
-async function callCloudflareWorkersAIChat({ prompt, contextPrefix, liveAppStateBlock, priorHistory, systemInstruction }) {
+async function callCloudflareWorkersAIChat({ prompt, researchBrief, contextPrefix, liveAppStateBlock, priorHistory, systemInstruction }) {
   const { accountId, apiToken, configured } = getCloudflareCredentials();
   if (!configured) return null;
 
@@ -1067,10 +1117,14 @@ async function callCloudflareWorkersAIChat({ prompt, contextPrefix, liveAppState
     }
   }
 
+  const researchSection = researchBrief
+    ? `[LIVE WEB SEARCH DATA - TRUST THIS 100% OVER OLD TRAINING DATA]\n${researchBrief}\n[END LIVE WEB SEARCH DATA]\n\n`
+    : '';
+
   const messages = [
-    { role: 'system', content: cleanText(systemInstruction, 4000) },
+    { role: 'system', content: cleanText(systemInstruction, 4500) },
     ...historyMsgs,
-    { role: 'user', content: `${contextPrefix}${liveAppStateBlock}User Message: ${prompt}` }
+    { role: 'user', content: `${contextPrefix}${liveAppStateBlock}${researchSection}User Message: ${prompt}` }
   ];
 
   const cfModels = [
@@ -1092,10 +1146,10 @@ async function callCloudflareWorkersAIChat({ prompt, contextPrefix, liveAppState
           body: JSON.stringify({
             messages,
             max_tokens: 800,
-            temperature: 0.65
+            temperature: researchBrief ? 0.35 : 0.65
           })
         },
-        5500
+        6000
       );
       if (res && res.ok) {
         const data = await res.json().catch(() => null);
@@ -1107,8 +1161,8 @@ async function callCloudflareWorkersAIChat({ prompt, contextPrefix, liveAppState
           return {
             text: reply,
             toolActions: [],
-            pipeline: 'cloudflare-workers-ai-llama',
-            agentsUsed: [`🟢 Cloudflare AI (${cfModel.split('/').pop()})`]
+            pipeline: researchBrief ? 'cloudflare-live-web-search' : 'cloudflare-workers-ai-llama',
+            agentsUsed: [researchBrief ? '🟢 Cloudflare AI + Live Web Search' : `🟢 Cloudflare AI (${cfModel.split('/').pop()})`]
           };
         }
       }
@@ -1117,40 +1171,160 @@ async function callCloudflareWorkersAIChat({ prompt, contextPrefix, liveAppState
   return null;
 }
 
-// AGENT 1: Live Researcher (Gemini with Live Google Search Grounding)
-async function runAgent1GeminiLiveResearcher({ prompt, ai, needWebSearch, history }) {
-  if (!ai) return '';
+// FREE LIVE WEB SEARCH BACKUP (Wikipedia + Google News RSS + DuckDuckGo — Zero API Key Needed!)
+function buildCleanWebSearchQuery(promptText, history) {
+  let q = cleanText(promptText || '', 300)
+    .replace(/\btamilnadu\b/gi, 'Tamil Nadu')
+    .replace(/\buttarpradesh\b/gi, 'Uttar Pradesh')
+    .replace(/\bmadhyapradesh\b/gi, 'Madhya Pradesh')
+    .replace(/\bandhrapradesh\b/gi, 'Andhra Pradesh')
+    .replace(/\bhimachalpradesh\b/gi, 'Himachal Pradesh')
+    .replace(/\bwestbengal\b/gi, 'West Bengal')
+    .replace(/\b(bhai|bro|please|pls|batao|bata|batana|kaun hai|kon hai|kya hai|kab hai|kahan hai|present me|abhi|currently|ab|me|ke|ka|ki|hai|hain|nahi|galat|wrong|ji|dekhlo|dekh lo|google search|live search|search karke|check karo|confirm karo|pata karo)\b/gi, ' ')
+    .replace(/[?!.,'"]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (/\b(cm|mukhyamantri)\b/i.test(promptText)) {
+    q = q.replace(/\b(cm|mukhyamantri)\b/gi, 'Chief Minister');
+  }
+  if (/\b(pm|pradhanmantri)\b/i.test(promptText)) {
+    q = q.replace(/\b(pm|pradhanmantri)\b/gi, 'Prime Minister');
+  }
+
+  // If current message was a short follow-up (like "Vijay Thalapathi"), blend context from previous user question
+  if (q.split(' ').length <= 3 && Array.isArray(history) && history.length) {
+    const prevUser = [...history].reverse().find(h => h && h.role === 'user' && h.text);
+    if (prevUser && prevUser.text) {
+      const prevClean = buildCleanWebSearchQuery(prevUser.text, []);
+      if (prevClean && !q.toLowerCase().includes(prevClean.toLowerCase())) {
+        q = `${prevClean} ${q}`.trim();
+      }
+    }
+  }
+
+  return q || cleanText(promptText, 120);
+}
+
+async function fetchFreeLiveWebSearchSnippets(promptText, history) {
+  const searchQuery = buildCleanWebSearchQuery(promptText, history);
+  if (!searchQuery) return '';
+
+  const newsSnippets = [];
+  const wikiSnippets = [];
+  const ddgSnippets = [];
+
+  // Run Google News RSS + Wikipedia Search + DuckDuckGo in parallel
+  const newsTask = (async () => {
+    try {
+      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(searchQuery)}&hl=en-IN&gl=IN&ceid=IN:en`;
+      const nRes = await fetchWithTimeout(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0 ZyroAI/2.0' } }, 3500);
+      if (nRes && nRes.ok) {
+        const xml = await nRes.text();
+        const items = [];
+        const itemRegex = /<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?(?:<pubDate>([\s\S]*?)<\/pubDate>)?[\s\S]*?<\/item>/gi;
+        let m;
+        while ((m = itemRegex.exec(xml)) !== null && items.length < 5) {
+          const title = String(m[1] || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim();
+          const pubDate = String(m[2] || '').replace(/<!\[CDATA\[|\]\]>/g, '').trim();
+          if (title) {
+            items.push(pubDate ? `${title} (${pubDate.slice(0, 16)})` : title);
+          }
+        }
+        if (items.length) {
+          newsSnippets.push(`Latest Live Google News Headlines (Most Recent Reality):\n- ${items.join('\n- ')}`);
+        }
+      }
+    } catch (e) {}
+  })();
+
+  const wikiTask = (async () => {
+    try {
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchQuery)}&srlimit=3&format=json&origin=*`;
+      const sRes = await fetchWithTimeout(searchUrl, { headers: { 'User-Agent': 'ZyroAI/2.0 (https://upcomedyhub.vercel.app)' } }, 3500);
+      if (sRes && sRes.ok) {
+        const sJson = await sRes.json().catch(() => null);
+        const hits = sJson?.query?.search || [];
+        if (hits.length > 0) {
+          const topTitles = hits.slice(0, 2).map(h => h.title);
+          for (const title of topTitles) {
+            try {
+              const sumUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+              const sumRes = await fetchWithTimeout(sumUrl, { headers: { 'User-Agent': 'ZyroAI/2.0 (https://upcomedyhub.vercel.app)' } }, 2800);
+              if (sumRes && sumRes.ok) {
+                const sumData = await sumRes.json().catch(() => null);
+                if (sumData?.extract) {
+                  wikiSnippets.push(`Wikipedia (${sumData.title}): ${cleanText(sumData.extract, 420)}`);
+                }
+              }
+            } catch (e) {}
+          }
+          if (!wikiSnippets.length && hits[0]?.snippet) {
+            const cleanSnip = hits.map(h => `${h.title}: ${String(h.snippet || '').replace(/<[^>]+>/g, '')}`).join(' | ');
+            wikiSnippets.push(`Wikipedia Search: ${cleanText(cleanSnip, 500)}`);
+          }
+        }
+      }
+    } catch (e) {}
+  })();
+
+  const ddgTask = (async () => {
+    try {
+      const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(searchQuery)}&format=json&no_html=1&skip_disambig=1`;
+      const dRes = await fetchWithTimeout(ddgUrl, { headers: { 'User-Agent': 'ZyroAI/2.0' } }, 2800);
+      if (dRes && dRes.ok) {
+        const dJson = await dRes.json().catch(() => null);
+        if (dJson?.AbstractText) {
+          ddgSnippets.push(`Web Summary: ${cleanText(dJson.AbstractText, 380)}`);
+        }
+      }
+    } catch (e) {}
+  })();
+
+  await Promise.allSettled([newsTask, wikiTask, ddgTask]);
+  return [...newsSnippets, ...wikiSnippets, ...ddgSnippets].join('\n\n').slice(0, 2400);
+}
+
+// AGENT 1: Live Researcher (Gemini with Live Google Search Grounding -> Free Live Web Search Backup)
+async function runAgent1GeminiLiveResearcher({ prompt, geminiClients, needWebSearch, history }) {
+  const clientList = Array.isArray(geminiClients) ? geminiClients.filter(Boolean) : [];
   const recentCtx = Array.isArray(history) && history.length
     ? history.slice(-3).map(h => `${h.role === 'user' ? 'User' : 'AI'}: ${cleanText(h.text || h?.parts?.[0]?.text || '', 200)}`).join('\n')
     : '';
   const searchPrompt = `${recentCtx ? `Recent conversation:\n${recentCtx}\n\n` : ''}Use live Google Search right now to verify and extract concise, up-to-date, accurate real-time facts (under 140 words) for today to answer: "${cleanText(prompt, 800)}"`;
 
   const searchModels = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
-  for (const m of searchModels) {
-    try {
-      const config = {
-        temperature: 0.2
-      };
-      if (needWebSearch) {
-        config.tools = [{ googleSearch: {} }];
+  for (const client of clientList) {
+    for (const m of searchModels) {
+      try {
+        const config = { temperature: 0.2 };
+        if (needWebSearch) {
+          config.tools = [{ googleSearch: {} }];
+        }
+        const res = await client.models.generateContent({
+          model: m,
+          contents: searchPrompt,
+          config
+        });
+        const text = cleanText(res?.text || '', 1800);
+        if (text) return text;
+      } catch (e) {
+        console.warn(`Agent 1 (${m}) notice:`, e?.message || e);
       }
-      const res = await ai.models.generateContent({
-        model: m,
-        contents: searchPrompt,
-        config
-      });
-      const text = cleanText(res?.text || '', 1800);
-      if (text) return text;
-    } catch (e) {
-      console.warn(`Agent 1 (${m}) notice:`, e?.message || e);
     }
+  }
+
+  if (needWebSearch) {
+    return await fetchFreeLiveWebSearchSnippets(prompt, history);
   }
   return '';
 }
 
 // DIRECT GEMINI LIVE GOOGLE SEARCH RESPONDER (Answers directly in Zyro AI's Hinglish voice using verified Google Search results!)
-async function runDirectGeminiLiveSearchReply({ prompt, ai, contextPrefix, liveAppStateBlock, priorHistory, systemInstruction }) {
-  if (!ai) return null;
+async function runDirectGeminiLiveSearchReply({ prompt, geminiClients, contextPrefix, liveAppStateBlock, priorHistory, systemInstruction }) {
+  const clientList = Array.isArray(geminiClients) ? geminiClients.filter(Boolean) : [];
+  if (!clientList.length) return null;
+
   const priorTurns = normalizeHistoryForGemini(priorHistory);
   const liveSysInstruction = `${systemInstruction}\n\nLIVE GOOGLE SEARCH MODE (CRITICAL):\n- ALWAYS run Google Search to verify today's latest, real-time facts (current CM/PM/leaders, recent elections, scores, news, prices, dates).\n- Trust the live Google Search results 100% over any old training data.\n- Reply directly in Zyro AI's crisp, friendly Hinglish style (1 to 4 clear sentences). NEVER say "mere paas real-time updates nahi hain".`;
 
@@ -1163,28 +1337,30 @@ async function runDirectGeminiLiveSearchReply({ prompt, ai, contextPrefix, liveA
   ];
 
   const searchModels = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
-  for (const m of searchModels) {
-    try {
-      const res = await ai.models.generateContent({
-        model: m,
-        contents,
-        config: {
-          systemInstruction: liveSysInstruction,
-          temperature: 0.35,
-          tools: [{ googleSearch: {} }]
+  for (const client of clientList) {
+    for (const m of searchModels) {
+      try {
+        const res = await client.models.generateContent({
+          model: m,
+          contents,
+          config: {
+            systemInstruction: liveSysInstruction,
+            temperature: 0.35,
+            tools: [{ googleSearch: {} }]
+          }
+        });
+        const text = cleanText(res?.text || '', 12000);
+        if (text && text.length >= 4) {
+          return {
+            text,
+            toolActions: [],
+            pipeline: 'gemini-live-google-search',
+            agentsUsed: [`Gemini Live Google Search (${m})`]
+          };
         }
-      });
-      const text = cleanText(res?.text || '', 12000);
-      if (text && text.length >= 4) {
-        return {
-          text,
-          toolActions: [],
-          pipeline: 'gemini-live-google-search',
-          agentsUsed: [`Gemini Live Google Search (${m})`]
-        };
+      } catch (e) {
+        console.warn(`Direct Gemini Live Search (${m}) notice:`, e?.message || e);
       }
-    } catch (e) {
-      console.warn(`Direct Gemini Live Search (${m}) notice:`, e?.message || e);
     }
   }
   return null;
@@ -1313,20 +1489,18 @@ async function enhanceImagePromptWithAI(rawPrompt) {
 
   const geminiKey = getValidGeminiApiKey();
   if (geminiKey) {
-    try {
-      const GoogleGenAI = await getGoogleGenAIClass();
-      const ai = new GoogleGenAI({
-        apiKey: geminiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-      });
-      const resp = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: `${enhancerSystem}\nUser request: "${cleanRaw}" (${preTranslated})`,
-        config: { temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } }
-      });
-      const txt = cleanText(resp?.text || '', 350).replace(/^["']|["']$/g, '').trim();
-      if (txt && txt.length > 8 && !/[\u0900-\u097F]/.test(txt)) return txt;
-    } catch (e) {}
+    const bundle = await createGeminiClientBundle(geminiKey);
+    for (const client of bundle.clients) {
+      try {
+        const resp = await client.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: `${enhancerSystem}\nUser request: "${cleanRaw}" (${preTranslated})`,
+          config: { temperature: 0.3 }
+        });
+        const txt = cleanText(resp?.text || '', 350).replace(/^["']|["']$/g, '').trim();
+        if (txt && txt.length > 8 && !/[\u0900-\u097F]/.test(txt)) return txt;
+      } catch (e) {}
+    }
   }
 
   return `${preTranslated}, cinematic lighting, ultra-detailed, vibrant colors, photorealistic, 8k`;
@@ -1519,17 +1693,16 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   const contextPrefix = `${calendarBlock}${silentMemoryBlock}`;
   const imagePart = extractImage(image);
 
-  // Initialize Gemini client if key is present
+  // Initialize Gemini client bundle (supports AQ. Vertex Express + standard AIza keys seamlessly)
   let ai = null;
+  let geminiClients = [];
   let Type = null;
   if (geminiKey) {
     try {
-      const sdk = await getGoogleGenAISDK();
-      ai = new sdk.GoogleGenAI({
-        apiKey: geminiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-      });
-      Type = sdk.Type;
+      const bundle = await createGeminiClientBundle(geminiKey);
+      ai = bundle.primary;
+      geminiClients = bundle.clients;
+      Type = bundle.Type;
     } catch (e) {
       console.warn('GoogleGenAI SDK init notice:', e?.message || e);
     }
@@ -1714,9 +1887,9 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     const photoPrompt = cleanText(prompt, 3000) ||
       'इस फोटो को ध्यान से देखो। अगर इसमें कोई सवाल, होमवर्क, टेक्स्ट या स्क्रीनशॉट/प्रॉब्लम है तो साफ और आसान Hinglish में मदद/सॉल्व करो। अगर यह सेल्फी या नॉर्मल फोटो है तो दोस्त की तरह नेचुरल और शॉर्ट रिएक्शन दो।';
 
-    // Step V1: Direct Google Gemini Vision (gemini-2.5-flash -> gemini-2.0-flash -> gemini-3-flash-preview)
-    if (ai) {
-      const visionModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
+    // Step V1: Direct Google Gemini Vision (supports AQ. Vertex Express + standard AIza keys)
+    if (geminiClients.length) {
+      const visionModels = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.0-flash'];
       const priorTurns = normalizeHistoryForGemini(history ? history.slice(-6) : []);
       const visionContents = [
         ...priorTurns,
@@ -1729,31 +1902,33 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         }
       ];
 
-      for (const vModel of visionModels) {
-        try {
-          const vConfig = {
-            systemInstruction: UPCH_SYSTEM_PROMPT,
-            temperature: 0.5
-          };
-          if (vModel.startsWith('gemini-2.5')) {
-            vConfig.thinkingConfig = { thinkingBudget: 0 };
-          }
-          const vResp = await ai.models.generateContent({
-            model: vModel,
-            contents: visionContents,
-            config: vConfig
-          });
-          const vText = cleanText(vResp?.text || '', 12000);
-          if (vText) {
-            return {
-              text: vText,
-              toolActions: [],
-              pipeline: `gemini-vision-${vModel}`,
-              agentsUsed: [`👁️ Gemini Vision (${vModel})`]
+      for (const client of geminiClients) {
+        for (const vModel of visionModels) {
+          try {
+            const vConfig = {
+              systemInstruction: UPCH_SYSTEM_PROMPT,
+              temperature: 0.5
             };
+            if (vModel.startsWith('gemini-2.5')) {
+              vConfig.thinkingConfig = { thinkingBudget: 0 };
+            }
+            const vResp = await client.models.generateContent({
+              model: vModel,
+              contents: visionContents,
+              config: vConfig
+            });
+            const vText = cleanText(vResp?.text || '', 12000);
+            if (vText) {
+              return {
+                text: vText,
+                toolActions: [],
+                pipeline: `gemini-vision-${vModel}`,
+                agentsUsed: [`👁️ Gemini Vision (${vModel})`]
+              };
+            }
+          } catch (vErr) {
+            console.warn(`Gemini Vision (${vModel}) notice:`, vErr?.message || vErr);
           }
-        } catch (vErr) {
-          console.warn(`Gemini Vision (${vModel}) notice:`, vErr?.message || vErr);
         }
       }
     }
@@ -1819,9 +1994,22 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         if (txt) historyMsgs.push({ role, content: txt });
       }
     }
-    const sysPrompt = `${UPCH_SYSTEM_PROMPT}\nKeep simple replies short (1–4 crisp sentences). NEVER recite stored personal details unless the user asks for them.`;
+    let cloudResearchBrief = '';
+    if (shouldUseWebSearch(prompt, history)) {
+      try {
+        cloudResearchBrief = await fetchFreeLiveWebSearchSnippets(prompt, history);
+      } catch (e) {}
+    }
 
-    const userContent = `${contextPrefix}User Message: ${prompt}`;
+    const sysPrompt = cloudResearchBrief
+      ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT: Trust [LIVE WEB SEARCH DATA] 100% over your old training knowledge. Answer directly using those live facts.\nKeep simple replies short (1–4 crisp sentences).`
+      : `${UPCH_SYSTEM_PROMPT}\nKeep simple replies short (1–4 crisp sentences). NEVER recite stored personal details unless the user asks for them.`;
+
+    const researchBlock = cloudResearchBrief
+      ? `[LIVE WEB SEARCH DATA]\n${cloudResearchBrief}\n[END LIVE WEB SEARCH DATA]\n\n`
+      : '';
+
+    const userContent = `${contextPrefix}${researchBlock}User Message: ${prompt}`;
     const isCodeQuery = /\b(code|coding|program|python|javascript|html|css|react|node|sql|bug)\b/i.test(prompt);
     const isLogicQuery = /\b(logic|deep|math|solve|reason|kaise\s*kaam|explain)\b/i.test(prompt);
     const preferredModel = isCodeQuery ? 'qwen-coder' : (isLogicQuery ? 'deepseek-reasoning' : 'openai');
@@ -1921,11 +2109,11 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   // =====================================================
   // 1B. DIRECT GEMINI LIVE GOOGLE SEARCH LANE (REAL-TIME FACTS, CM/PM, NEWS, SCORES, WEATHER)
   // =====================================================
-  if (routerLane === 'live_research_3_agent' && ai) {
+  if (routerLane === 'live_research_3_agent' && geminiClients.length) {
     try {
       const liveDirectResult = await runDirectGeminiLiveSearchReply({
         prompt,
-        ai,
+        geminiClients,
         contextPrefix,
         liveAppStateBlock,
         priorHistory: history,
@@ -1937,6 +2125,19 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     } catch (liveErr) {
       console.warn('Direct Gemini live search lane notice:', liveErr?.message || liveErr);
     }
+  }
+
+  // If live_research_3_agent is active and Gemini direct search didn't reply, collect live research ONCE to share across Groq & Cloudflare backups!
+  let sharedResearchBrief = '';
+  if (routerLane === 'live_research_3_agent') {
+    try {
+      sharedResearchBrief = await runAgent1GeminiLiveResearcher({
+        prompt,
+        geminiClients,
+        needWebSearch: true,
+        history
+      });
+    } catch (resErr) {}
   }
 
   // =====================================================
@@ -1966,27 +2167,18 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         }
       }
 
-      let researchBrief = '';
       const agentsUsed = [];
-      if (routerLane === 'live_research_3_agent' && ai) {
-        researchBrief = await runAgent1GeminiLiveResearcher({
-          prompt,
-          ai,
-          needWebSearch: true,
-          history
-        });
-        if (researchBrief) {
-          agentsUsed.push('Agent 1: Gemini Live Search');
-        }
+      if (sharedResearchBrief) {
+        agentsUsed.push(geminiClients.length ? 'Agent 1: Gemini Live Search' : 'Agent 1: Live Web Search');
       }
 
-      const activeSysPrompt = researchBrief
+      const activeSysPrompt = sharedResearchBrief
         ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT: Trust [AGENT 1 LIVE GOOGLE SEARCH DATA] 100% over your old training knowledge. Answer directly using those live facts.`
         : UPCH_SYSTEM_PROMPT;
 
       const draftReply = await runAgent2GroqDeepThinker({
         prompt,
-        researchBrief,
+        researchBrief: sharedResearchBrief,
         contextPrefix,
         liveAppStateBlock,
         priorHistory: history,
@@ -1997,7 +2189,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
       const finalReply = await runAgent3GroqQualityReviewer({
         prompt,
         draftResponse: draftReply,
-        researchBrief
+        researchBrief: sharedResearchBrief
       });
       agentsUsed.push('Agent 3: Groq 8B Verified');
 
@@ -2013,16 +2205,20 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   }
 
   // =====================================================
-  // 2B. CLOUDFLARE WORKERS AI CHAT ENGINE (Llama-3.3-70B / Llama-3.1-8B)
+  // 2B. CLOUDFLARE WORKERS AI CHAT ENGINE (Llama-3.3-70B / Llama-3.1-8B + Shared Live Web Search)
   // =====================================================
   if (cfCreds.configured) {
     try {
+      const cfSysPrompt = sharedResearchBrief
+        ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT: Trust [LIVE WEB SEARCH DATA] 100% over your old training knowledge. Answer directly in friendly Hinglish using those live facts.`
+        : UPCH_SYSTEM_PROMPT;
       const cfChatReply = await callCloudflareWorkersAIChat({
         prompt,
+        researchBrief: sharedResearchBrief,
         contextPrefix,
         liveAppStateBlock,
         priorHistory: history,
-        systemInstruction: UPCH_SYSTEM_PROMPT
+        systemInstruction: cfSysPrompt
       });
       if (cfChatReply) {
         return cfChatReply;
@@ -2033,7 +2229,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   // =====================================================
   // 3. ULTRA-FAST GEMINI 2.5 FLASH ENGINE (OR LIVE CLOUD OPENAI FALLBACK IF !ai)
   // =====================================================
-  if (!ai) {
+  if (!geminiClients.length) {
     const liveCloudBackup = await callLiveCloudOpenAIFallback();
     if (liveCloudBackup) {
       return liveCloudBackup;
@@ -2069,60 +2265,62 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     ? `${UPCH_SYSTEM_PROMPT}\n\n[ZYRO PLAY APP KNOWLEDGE BASE]\n${JSON.stringify(ZYRO_APP_KNOWLEDGE)}`
     : UPCH_SYSTEM_PROMPT;
 
-  for (const model of modelsToTry) {
-    try {
-      const config = {
-        systemInstruction: activeSystemInstruction,
-        temperature: useSearch ? 0.35 : 0.65
-      };
+  for (const client of geminiClients) {
+    for (const model of modelsToTry) {
+      try {
+        const config = {
+          systemInstruction: activeSystemInstruction,
+          temperature: useSearch ? 0.35 : 0.65
+        };
 
-      if (model.startsWith('gemini-2.5') && !useSearch) {
-        config.thinkingConfig = { thinkingBudget: 0 };
-      }
+        if (model.startsWith('gemini-2.5') && !useSearch) {
+          config.thinkingConfig = { thinkingBudget: 0 };
+        }
 
-      if (useSearch) {
-        config.tools = [{ googleSearch: {} }];
-      } else if (fnDeclarations.length) {
-        config.tools = [{ functionDeclarations: fnDeclarations }];
-      }
+        if (useSearch) {
+          config.tools = [{ googleSearch: {} }];
+        } else if (fnDeclarations.length) {
+          config.tools = [{ functionDeclarations: fnDeclarations }];
+        }
 
-      const response = await ai.models.generateContent({
-        model,
-        contents,
-        config
-      });
+        const response = await client.models.generateContent({
+          model,
+          contents,
+          config
+        });
 
-      const collectedActions = [];
-      if (Array.isArray(response?.functionCalls) && response.functionCalls.length) {
-        for (const fc of response.functionCalls) {
-          const validated = validateAndNormalizeToolCall(fc, appState);
-          if (validated && !collectedActions.some(a => a.tool === validated.tool && JSON.stringify(a.args) === JSON.stringify(validated.args))) {
-            collectedActions.push(validated);
+        const collectedActions = [];
+        if (Array.isArray(response?.functionCalls) && response.functionCalls.length) {
+          for (const fc of response.functionCalls) {
+            const validated = validateAndNormalizeToolCall(fc, appState);
+            if (validated && !collectedActions.some(a => a.tool === validated.tool && JSON.stringify(a.args) === JSON.stringify(validated.args))) {
+              collectedActions.push(validated);
+            }
           }
         }
-      }
 
-      let text = cleanText(response?.text, 12000);
-      if (!text && collectedActions.length) {
-        text = `**भाई, डन! तेरा काम कर दिया है:** ${collectedActions.map(a => a.label).join(' • ')} 🔥👊`;
-      }
+        let text = cleanText(response?.text, 12000);
+        if (!text && collectedActions.length) {
+          text = `**भाई, डन! तेरा काम कर दिया है:** ${collectedActions.map(a => a.label).join(' • ')} 🔥👊`;
+        }
 
-      if (text) {
-        const agentsUsed = useSearch
-          ? ['Agent 1: Gemini Live Search', 'Agent 2: Deep Thinker', 'Agent 3: Quality Verified']
-          : (routerLane === 'coding_deep_2_agent'
-              ? ['Agent 2: Deep Coder', 'Agent 3: Quality Verified']
-              : (collectedActions.length ? ['⚡ Zyro App Intelligence'] : ['⚡ Smart Fast Lane']));
-        return {
-          text,
-          toolActions: collectedActions,
-          pipeline: useSearch ? '3-agent-loop' : 'fast-lane',
-          agentsUsed
-        };
+        if (text) {
+          const agentsUsed = useSearch
+            ? ['Agent 1: Gemini Live Search', 'Agent 2: Deep Thinker', 'Agent 3: Quality Verified']
+            : (routerLane === 'coding_deep_2_agent'
+                ? ['Agent 2: Deep Coder', 'Agent 3: Quality Verified']
+                : (collectedActions.length ? ['⚡ Zyro App Intelligence'] : ['⚡ Smart Fast Lane']));
+          return {
+            text,
+            toolActions: collectedActions,
+            pipeline: useSearch ? '3-agent-loop' : 'fast-lane',
+            agentsUsed
+          };
+        }
+      } catch (err) {
+        lastError = err;
+        console.warn(`Gemini model ${model} notice:`, err?.message || err);
       }
-    } catch (err) {
-      lastError = err;
-      console.warn(`Gemini model ${model} notice:`, err?.message || err);
     }
   }
 
@@ -2145,11 +2343,7 @@ async function extractFactsWithGemini({ recentMessages, existingMemory }) {
   const key = getValidGeminiApiKey();
   if (!key) return null;
 
-  const GoogleGenAI = await getGoogleGenAIClass();
-  const ai = new GoogleGenAI({
-    apiKey: key,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-  });
+  const bundle = await createGeminiClientBundle(key);
 
   const convoText = (Array.isArray(recentMessages) ? recentMessages : [])
     .slice(-10)
@@ -2177,33 +2371,35 @@ Rules:
 3. Return ONLY a valid JSON array of short strings (maximum 20 facts). Example: ["User name is Mayank", "Lives in Kanpur", "Goal: Become a trillionaire in 4 years"]`;
 
   const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'];
-  for (const model of models) {
-    try {
-      const config = { temperature: 0.2 };
-      if (model.startsWith('gemini-2.5')) {
-        config.thinkingConfig = { thinkingBudget: 0 };
-      }
-      const resp = await ai.models.generateContent({
-        model,
-        contents: extractionPrompt,
-        config
-      });
-      const raw = cleanText(resp?.text || '', 4000);
-      const jsonMatch = raw.match(/\[[\s\S]*\]/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (Array.isArray(parsed)) {
-          return Array.from(
-            new Set(
-              parsed
-                .map(x => cleanText(String(x || ''), 220))
-                .filter(Boolean)
-            )
-          ).slice(-25);
+  for (const client of bundle.clients) {
+    for (const model of models) {
+      try {
+        const config = { temperature: 0.2 };
+        if (model.startsWith('gemini-2.5')) {
+          config.thinkingConfig = { thinkingBudget: 0 };
         }
+        const resp = await client.models.generateContent({
+          model,
+          contents: extractionPrompt,
+          config
+        });
+        const raw = cleanText(resp?.text || '', 4000);
+        const jsonMatch = raw.match(/\[[\s\S]*\]/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (Array.isArray(parsed)) {
+            return Array.from(
+              new Set(
+                parsed
+                  .map(x => cleanText(String(x || ''), 220))
+                  .filter(Boolean)
+              )
+            ).slice(-25);
+          }
+        }
+      } catch (e) {
+        console.warn(`Memory sync model ${model} notice:`, e?.message || e);
       }
-    } catch (e) {
-      console.warn(`Memory sync model ${model} notice:`, e?.message || e);
     }
   }
   return null;
@@ -2349,11 +2545,7 @@ app.post('/api/ai/workspace-parse', async (req, res) => {
   const key = getValidGeminiApiKey();
   if (key) {
     try {
-      const GoogleGenAI = await getGoogleGenAIClass();
-      const ai = new GoogleGenAI({
-        apiKey: key,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-      });
+      const bundle = await createGeminiClientBundle(key);
 
       const parsePrompt = `You are the Google Workspace Intent Parser for Zyro AI (an Indian Hinglish personal assistant).
 Current user local time (ISO): ${nowIso}
@@ -2379,26 +2571,28 @@ Rules:
 - Return ONLY raw JSON.`;
 
       const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite'];
-      for (const model of models) {
-        try {
-          const config = { temperature: 0.1 };
-          if (model.startsWith('gemini-2.5')) {
-            config.thinkingConfig = { thinkingBudget: 0 };
-          }
-          const resp = await ai.models.generateContent({
-            model,
-            contents: parsePrompt,
-            config
-          });
-          const raw = cleanText(resp?.text || '', 3000);
-          const jsonMatch = raw.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]);
-            if (parsed && parsed.action) {
-              return res.json({ success: true, parsed });
+      for (const client of bundle.clients) {
+        for (const model of models) {
+          try {
+            const config = { temperature: 0.1 };
+            if (model.startsWith('gemini-2.5')) {
+              config.thinkingConfig = { thinkingBudget: 0 };
             }
-          }
-        } catch (e) {}
+            const resp = await client.models.generateContent({
+              model,
+              contents: parsePrompt,
+              config
+            });
+            const raw = cleanText(resp?.text || '', 3000);
+            const jsonMatch = raw.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+              const parsed = JSON.parse(jsonMatch[0]);
+              if (parsed && parsed.action) {
+                return res.json({ success: true, parsed });
+              }
+            }
+          } catch (e) {}
+        }
       }
     } catch (err) {
       console.warn('Workspace intent parse fallback:', err?.message || err);
@@ -2636,34 +2830,32 @@ app.post('/api/ai/transcribe', async (req, res) => {
 
     const geminiKey = getValidGeminiApiKey();
     if (geminiKey) {
-      try {
-        const GoogleGenAI = await getGoogleGenAIClass();
-        const ai = new GoogleGenAI({
-          apiKey: geminiKey,
-          httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-        });
-        const gRes = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                { inlineData: { mimeType, data: base64Clean } },
-                { text: 'Transcribe this spoken audio accurately in natural Indian Hinglish (Latin/Roman script) or English. Keep all English words like AI, photo, app, Google, CM, PM, BGMI in exact English spelling. Output ONLY the transcribed words, nothing else.' }
-              ]
-            }
-          ],
-          config: { temperature: 0.1, thinkingConfig: { thinkingBudget: 0 } }
-        });
-        const gText = cleanText(gRes?.text || '', 2000);
-        if (gText) {
-          return res.json({
-            success: true,
-            text: gText,
-            provider: 'gemini-2.5-flash-audio'
+      const bundle = await createGeminiClientBundle(geminiKey);
+      for (const client of bundle.clients) {
+        try {
+          const gRes = await client.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  { inlineData: { mimeType, data: base64Clean } },
+                  { text: 'Transcribe this spoken audio accurately in natural Indian Hinglish (Latin/Roman script) or English. Keep all English words like AI, photo, app, Google, CM, PM, BGMI in exact English spelling. Output ONLY the transcribed words, nothing else.' }
+                ]
+              }
+            ],
+            config: { temperature: 0.1, thinkingConfig: { thinkingBudget: 0 } }
           });
-        }
-      } catch (gErr) {}
+          const gText = cleanText(gRes?.text || '', 2000);
+          if (gText) {
+            return res.json({
+              success: true,
+              text: gText,
+              provider: 'gemini-2.5-flash-audio'
+            });
+          }
+        } catch (gErr) {}
+      }
     }
 
     // If local server has no keys, proxy to Vercel Cloud gateway
@@ -2772,41 +2964,39 @@ async function handleMultiAgentImageRequest(req, res) {
     }
   }
 
-  // Step 2B (SECONDARY — HIGH QUALITY, ZERO WATERMARK): Google Gemini Native Image Generation
+  // Step 2B (SECONDARY — HIGH QUALITY, ZERO WATERMARK): Google Gemini Native Image Generation (supports AQ. & AIza)
   const geminiKey = getValidGeminiApiKey();
   if (geminiKey) {
     try {
-      const GoogleGenAI = await getGoogleGenAIClass();
-      const ai = new GoogleGenAI({
-        apiKey: geminiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-      });
+      const bundle = await createGeminiClientBundle(geminiKey);
       const geminiImgModels = ['gemini-2.5-flash-image', 'gemini-3.1-flash-lite-image'];
-      for (const imgModel of geminiImgModels) {
-        try {
-          const gImgRes = await ai.models.generateContent({
-            model: imgModel,
-            contents: `Generate a high-quality, ultra-detailed photorealistic image of: ${enhancedPrompt}`,
-            config: {
-              responseModalities: ['IMAGE', 'TEXT']
+      for (const client of bundle.clients) {
+        for (const imgModel of geminiImgModels) {
+          try {
+            const gImgRes = await client.models.generateContent({
+              model: imgModel,
+              contents: `Generate a high-quality, ultra-detailed photorealistic image of: ${enhancedPrompt}`,
+              config: {
+                responseModalities: ['IMAGE', 'TEXT']
+              }
+            });
+            const parts = gImgRes?.candidates?.[0]?.content?.parts || [];
+            for (const part of parts) {
+              if (part?.inlineData?.data) {
+                const mime = part.inlineData.mimeType || 'image/png';
+                return res.json({
+                  success: true,
+                  prompt: rawPrompt,
+                  enhancedPrompt,
+                  imageUrl: `data:${mime};base64,${part.inlineData.data}`,
+                  provider: imgModel,
+                  pipeline: ['Step 1: AI Prompt Enhancer', `Step 2: Gemini Image (${imgModel})`]
+                });
+              }
             }
-          });
-          const parts = gImgRes?.candidates?.[0]?.content?.parts || [];
-          for (const part of parts) {
-            if (part?.inlineData?.data) {
-              const mime = part.inlineData.mimeType || 'image/png';
-              return res.json({
-                success: true,
-                prompt: rawPrompt,
-                enhancedPrompt,
-                imageUrl: `data:${mime};base64,${part.inlineData.data}`,
-                provider: imgModel,
-                pipeline: ['Step 1: AI Prompt Enhancer', `Step 2: Gemini Image (${imgModel})`]
-              });
-            }
+          } catch (modelErr) {
+            console.warn(`Gemini image (${imgModel}) notice:`, modelErr?.message || modelErr);
           }
-        } catch (modelErr) {
-          console.warn(`Gemini image (${imgModel}) notice:`, modelErr?.message || modelErr);
         }
       }
     } catch (gErr) {
@@ -3242,6 +3432,7 @@ app.get('/api/health', (req, res) => {
   const rawCandidate = getRawGeminiEnvCandidate();
   const configured = Boolean(validKey);
   const geminiKeyStatus = configured ? 'valid' : (rawCandidate ? 'invalid_format' : 'missing');
+  const geminiKeyType = validKey ? (validKey.startsWith('AQ.') ? 'vertex_express_aq' : 'ai_studio_aiza') : 'none';
 
   res.json({
     status: 'ok',
@@ -3249,6 +3440,7 @@ app.get('/api/health', (req, res) => {
     aiEnabled: true,
     directGeminiKey: configured,
     geminiKeyStatus,
+    geminiKeyType,
     offlineFallback: true,
     backend: 'vercel'
   });
@@ -3258,7 +3450,9 @@ app.get('/api/health', (req, res) => {
 // ADMIN LIVE AI MODELS DIAGNOSTICS ENDPOINT
 // =====================================================
 app.get('/api/ai/models-status', async (req, res) => {
-  const hasGeminiKey = Boolean(getValidGeminiApiKey());
+  const validGeminiKey = getValidGeminiApiKey();
+  const hasGeminiKey = Boolean(validGeminiKey);
+  const isAQGeminiKey = Boolean(validGeminiKey && validGeminiKey.startsWith('AQ.'));
   const hasGroqKey = Boolean(cleanText(process.env.GROQ_API_KEY || '', 1000));
   const hasCfKey = Boolean(
     cleanText(process.env.CLOUDFLARE_ACCOUNT_ID || '', 200) &&
@@ -3291,6 +3485,7 @@ app.get('/api/ai/models-status', async (req, res) => {
 
   // Live ping to Vercel Cloud Gateway
   let vercelGatewayLive = false;
+  let vercelDirectGeminiLive = false;
   let vercelLatencyMs = 0;
   try {
     const t0 = Date.now();
@@ -3298,6 +3493,7 @@ app.get('/api/ai/models-status', async (req, res) => {
     if (vRes && vRes.ok) {
       const vJson = await vRes.json().catch(() => null);
       vercelGatewayLive = Boolean(vJson && vJson.aiEnabled);
+      vercelDirectGeminiLive = Boolean(vJson && vJson.directGeminiKey);
       vercelLatencyMs = Date.now() - t0;
     }
   } catch (e) {}
@@ -3315,10 +3511,12 @@ app.get('/api/ai/models-status', async (req, res) => {
     {
       id: 'gemini-2.5-flash',
       name: 'Google Gemini 2.5 Flash & 4 Hydrogen',
-      provider: 'Google AI Studio / Vercel Cloud',
+      provider: isAQGeminiKey ? 'Google AI Studio / Vertex Express (AQ)' : 'Google AI Studio / Vercel Cloud',
       role: 'Fast Multimodal Chat, Vision (Photo Swag) & Live Web Search',
-      status: (hasGeminiKey || vercelGatewayLive) ? 'live' : 'standby',
-      statusLabel: hasGeminiKey ? '🟢 LIVE (Direct Key)' : (vercelGatewayLive ? '🟢 LIVE (Cloud Proxy)' : '🟡 STANDBY (Auto-Failover)'),
+      status: (hasGeminiKey || vercelDirectGeminiLive) ? 'live' : 'standby',
+      statusLabel: hasGeminiKey
+        ? (isAQGeminiKey ? '🟢 LIVE (AQ Express Key)' : '🟢 LIVE (Direct Key)')
+        : (vercelDirectGeminiLive ? '🟢 LIVE (Cloud Proxy)' : '🟡 STANDBY (Web Search Backup)'),
       latencyMs: vercelLatencyMs || 380
     },
     {

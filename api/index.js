@@ -1172,7 +1172,32 @@ async function callCloudflareWorkersAIChat({ prompt, researchBrief, contextPrefi
 }
 
 // FREE LIVE WEB SEARCH BACKUP (Wikipedia + Google News RSS + DuckDuckGo — Zero API Key Needed!)
+function isGenericNewsQuery(promptText) {
+  const t = cleanText(promptText || '', 300)
+    .replace(/\b(aaj|aj|today|ki|ka|ke|kya|hai|hain|batao|bata|batana|bro|bhai|please|pls|breaking|latest|top|taaza|taza|fresh|news|khabar|khabrein|headlines|update|updates|in|india|me|abhi|ab)\b|आज|की|का|क्या|है|ब्रेकिंग|ताज़ा|ताजा|न्यूज़|खबर|खबरें/gi, ' ')
+    .replace(/[?!.,'"]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const hasNewsIntent = /\b(news|breaking|headlines|khabar|khabrein|update)\b|न्यूज़|खबर|खबरें/i.test(promptText || '');
+  return hasNewsIntent && t.length <= 2;
+}
+
+function isTimeSensitiveQuery(promptText, history) {
+  const t = String(promptText || '');
+  if (/\b(news|breaking|latest|today|aaj|current|currently|present|abhi|cm|chief\s*minister|pm|prime\s*minister|president|governor|minister|mukhyamantri|pradhanmantri|election|chunav|winner|score|ipl|match|weather|mausam|price|rate|2026|2027|live)\b|आज|खबर|ताजा|अभी|मुख्यमंत्री|प्रधानमंत्री|चुनाव/i.test(t)) {
+    return true;
+  }
+  if (Array.isArray(history) && history.length) {
+    const prev = history.slice(-2).map(h => String(h?.text || h?.parts?.[0]?.text || '')).join(' ');
+    return /\b(cm|chief\s*minister|pm|prime\s*minister|news|breaking|2026|2027|election|score|weather)\b/i.test(prev);
+  }
+  return false;
+}
+
 function buildCleanWebSearchQuery(promptText, history) {
+  if (isGenericNewsQuery(promptText)) {
+    return '__TOP_INDIA_NEWS__';
+  }
   let q = cleanText(promptText || '', 300)
     .replace(/\btamilnadu\b/gi, 'Tamil Nadu')
     .replace(/\buttarpradesh\b/gi, 'Uttar Pradesh')
@@ -1180,7 +1205,8 @@ function buildCleanWebSearchQuery(promptText, history) {
     .replace(/\bandhrapradesh\b/gi, 'Andhra Pradesh')
     .replace(/\bhimachalpradesh\b/gi, 'Himachal Pradesh')
     .replace(/\bwestbengal\b/gi, 'West Bengal')
-    .replace(/\b(bhai|bro|please|pls|batao|bata|batana|kaun hai|kon hai|kya hai|kab hai|kahan hai|present me|abhi|currently|ab|me|ke|ka|ki|hai|hain|nahi|galat|wrong|ji|dekhlo|dekh lo|google search|live search|search karke|check karo|confirm karo|pata karo)\b/gi, ' ')
+    .replace(/\bthalapathi\b/gi, 'Thalapathy')
+    .replace(/\b(bhai|bro|please|pls|batao|bata|batana|kaun hai|kon hai|kya hai|kab hai|kahan hai|present me|abhi|currently|aaj ki|aaj ka|ab|me|ke|ka|ki|kya|hai|hain|nahi|galat|wrong|ji|dekhlo|dekh lo|google search|live search|search karke|check karo|confirm karo|pata karo)\b/gi, ' ')
     .replace(/[?!.,'"]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -1192,12 +1218,12 @@ function buildCleanWebSearchQuery(promptText, history) {
     q = q.replace(/\b(pm|pradhanmantri)\b/gi, 'Prime Minister');
   }
 
-  // If current message was a short follow-up (like "Vijay Thalapathi"), blend context from previous user question
+  // If current message was a short follow-up (like "Vijay Thalapathy"), blend context from previous user question
   if (q.split(' ').length <= 3 && Array.isArray(history) && history.length) {
     const prevUser = [...history].reverse().find(h => h && h.role === 'user' && h.text);
     if (prevUser && prevUser.text) {
       const prevClean = buildCleanWebSearchQuery(prevUser.text, []);
-      if (prevClean && !q.toLowerCase().includes(prevClean.toLowerCase())) {
+      if (prevClean && prevClean !== '__TOP_INDIA_NEWS__' && !q.toLowerCase().includes(prevClean.toLowerCase())) {
         q = `${prevClean} ${q}`.trim();
       }
     }
@@ -1210,21 +1236,25 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history) {
   const searchQuery = buildCleanWebSearchQuery(promptText, history);
   if (!searchQuery) return '';
 
+  const isTopNews = searchQuery === '__TOP_INDIA_NEWS__';
+  const timeSensitive = isTopNews || isTimeSensitiveQuery(promptText, history);
   const newsSnippets = [];
   const wikiSnippets = [];
   const ddgSnippets = [];
 
-  // Run Google News RSS + Wikipedia Search + DuckDuckGo in parallel
+  // Google News RSS (Top India Headlines for generic news; targeted search otherwise)
   const newsTask = (async () => {
     try {
-      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(searchQuery)}&hl=en-IN&gl=IN&ceid=IN:en`;
+      const rssUrl = isTopNews
+        ? 'https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en'
+        : `https://news.google.com/rss/search?q=${encodeURIComponent(searchQuery)}&hl=en-IN&gl=IN&ceid=IN:en`;
       const nRes = await fetchWithTimeout(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0 ZyroAI/2.0' } }, 3500);
       if (nRes && nRes.ok) {
         const xml = await nRes.text();
         const items = [];
         const itemRegex = /<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?(?:<pubDate>([\s\S]*?)<\/pubDate>)?[\s\S]*?<\/item>/gi;
         let m;
-        while ((m = itemRegex.exec(xml)) !== null && items.length < 5) {
+        while ((m = itemRegex.exec(xml)) !== null && items.length < (isTopNews ? 6 : 5)) {
           const title = String(m[1] || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim();
           const pubDate = String(m[2] || '').replace(/<!\[CDATA\[|\]\]>/g, '').trim();
           if (title) {
@@ -1232,13 +1262,14 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history) {
           }
         }
         if (items.length) {
-          newsSnippets.push(`Latest Live Google News Headlines (Most Recent Reality):\n- ${items.join('\n- ')}`);
+          newsSnippets.push(`Latest Live Google News Headlines (${new Date().toISOString().slice(0, 10)} - Current Reality):\n- ${items.join('\n- ')}`);
         }
       }
     } catch (e) {}
   })();
 
-  const wikiTask = (async () => {
+  // Only query Wikipedia/DuckDuckGo for non-top-news queries (and discard stale wiki if news already answered a time-sensitive query!)
+  const wikiTask = isTopNews ? Promise.resolve() : (async () => {
     try {
       const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchQuery)}&srlimit=3&format=json&origin=*`;
       const sRes = await fetchWithTimeout(searchUrl, { headers: { 'User-Agent': 'ZyroAI/2.0 (https://upcomedyhub.vercel.app)' } }, 3500);
@@ -1268,7 +1299,7 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history) {
     } catch (e) {}
   })();
 
-  const ddgTask = (async () => {
+  const ddgTask = isTopNews ? Promise.resolve() : (async () => {
     try {
       const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(searchQuery)}&format=json&no_html=1&skip_disambig=1`;
       const dRes = await fetchWithTimeout(ddgUrl, { headers: { 'User-Agent': 'ZyroAI/2.0' } }, 2800);
@@ -1282,6 +1313,11 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history) {
   })();
 
   await Promise.allSettled([newsTask, wikiTask, ddgTask]);
+
+  // For time-sensitive / current-events queries, trust fresh Google News headlines ONLY so old Wikipedia entries never cause contradictions!
+  if (timeSensitive && newsSnippets.length > 0) {
+    return newsSnippets.join('\n\n').slice(0, 2200);
+  }
   return [...newsSnippets, ...wikiSnippets, ...ddgSnippets].join('\n\n').slice(0, 2400);
 }
 
@@ -1293,7 +1329,7 @@ async function runAgent1GeminiLiveResearcher({ prompt, geminiClients, needWebSea
     : '';
   const searchPrompt = `${recentCtx ? `Recent conversation:\n${recentCtx}\n\n` : ''}Use live Google Search right now to verify and extract concise, up-to-date, accurate real-time facts (under 140 words) for today to answer: "${cleanText(prompt, 800)}"`;
 
-  const searchModels = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
+  const searchModels = ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3-flash-preview'];
   for (const client of clientList) {
     for (const m of searchModels) {
       try {
@@ -1326,7 +1362,7 @@ async function runDirectGeminiLiveSearchReply({ prompt, geminiClients, contextPr
   if (!clientList.length) return null;
 
   const priorTurns = normalizeHistoryForGemini(priorHistory);
-  const liveSysInstruction = `${systemInstruction}\n\nLIVE GOOGLE SEARCH MODE (CRITICAL):\n- ALWAYS run Google Search to verify today's latest, real-time facts (current CM/PM/leaders, recent elections, scores, news, prices, dates).\n- Trust the live Google Search results 100% over any old training data.\n- Reply directly in Zyro AI's crisp, friendly Hinglish style (1 to 4 clear sentences). NEVER say "mere paas real-time updates nahi hain".`;
+  const liveSysInstruction = `${systemInstruction}\n\nLIVE GOOGLE SEARCH MODE (CRITICAL):\n- ALWAYS run Google Search to verify today's latest, real-time facts (current CM/PM/leaders, recent elections, scores, news, prices, dates).\n- Trust the live Google Search results 100% over any old training data.\n- Reply directly in Zyro AI's crisp, friendly Hinglish style (1 to 4 clear sentences). NEVER say "mere paas real-time updates nahi hain" or "aapko galat information mili hai" when search confirms the user.`;
 
   const contents = [
     ...priorTurns,
@@ -1336,7 +1372,7 @@ async function runDirectGeminiLiveSearchReply({ prompt, geminiClients, contextPr
     }
   ];
 
-  const searchModels = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
+  const searchModels = ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3-flash-preview'];
   for (const client of clientList) {
     for (const m of searchModels) {
       try {
@@ -2173,7 +2209,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
       }
 
       const activeSysPrompt = sharedResearchBrief
-        ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT: Trust [AGENT 1 LIVE GOOGLE SEARCH DATA] 100% over your old training knowledge. Answer directly using those live facts.`
+        ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT LIVE FACT RULES:\n- Today's date is ${new Date().toISOString().slice(0, 10)}.\n- Trust [AGENT 1 LIVE GOOGLE SEARCH DATA] 100% over your old training knowledge and prior chat turns.\n- If the live headlines confirm the user's correction (e.g. a new CM/PM/news in 2026), immediately agree and answer directly in friendly Hinglish.\n- NEVER say "mujhe lagta hai aapko galat information mili hai" or "aap galat ho" when live news supports the user.`
         : UPCH_SYSTEM_PROMPT;
 
       const draftReply = await runAgent2GroqDeepThinker({
@@ -2210,7 +2246,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   if (cfCreds.configured) {
     try {
       const cfSysPrompt = sharedResearchBrief
-        ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT: Trust [LIVE WEB SEARCH DATA] 100% over your old training knowledge. Answer directly in friendly Hinglish using those live facts.`
+        ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT LIVE FACT RULES:\n- Today's date is ${new Date().toISOString().slice(0, 10)}.\n- Trust [LIVE WEB SEARCH DATA] 100% over your old training knowledge and prior chat turns.\n- If the live headlines confirm the user's correction (e.g. a new CM/PM/news in 2026), immediately agree and answer clearly in friendly Hinglish (1–4 crisp sentences).\n- NEVER say "mujhe lagta hai aapko galat information mili hai", "aap galat ho", or "abhi ke bare me pata nahi" when the headlines below clearly state the current fact.`
         : UPCH_SYSTEM_PROMPT;
       const cfChatReply = await callCloudflareWorkersAIChat({
         prompt,
@@ -3443,6 +3479,45 @@ app.get('/api/health', (req, res) => {
     geminiKeyType,
     offlineFallback: true,
     backend: 'vercel'
+  });
+});
+
+// Secret-safe Gemini Live Search diagnostic endpoint (never exposes any API key)
+app.get('/api/ai/gemini-diag', async (req, res) => {
+  const validKey = getValidGeminiApiKey();
+  if (!validKey) {
+    return res.json({ ok: false, keyStatus: 'missing_or_invalid', results: [] });
+  }
+  const redact = (msg) => String(msg || '')
+    .replace(/AQ\.[A-Za-z0-9._-]+/g, '[REDACTED_KEY]')
+    .replace(/AIza[A-Za-z0-9_-]+/g, '[REDACTED_KEY]')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
+    .slice(0, 220);
+
+  const bundle = await createGeminiClientBundle(validKey);
+  const testModels = ['gemini-2.5-flash', 'gemini-4-hydrogen'];
+  const results = [];
+
+  for (let i = 0; i < bundle.clients.length; i++) {
+    const client = bundle.clients[i];
+    const mode = (bundle.isAQKey && i === 0) ? 'vertex_express' : 'standard_ai_studio';
+    for (const model of testModels) {
+      try {
+        const resp = await client.models.generateContent({
+          model,
+          contents: 'Reply with OK',
+          config: { tools: [{ googleSearch: {} }] }
+        });
+        results.push({ mode, model, searchTool: true, ok: Boolean(resp?.text), sample: cleanText(resp?.text || '', 40) });
+      } catch (e) {
+        results.push({ mode, model, searchTool: true, ok: false, error: redact(e?.message || e) });
+      }
+    }
+  }
+
+  return res.json({
+    keyType: bundle.isAQKey ? 'vertex_express_aq' : 'ai_studio_aiza',
+    results
   });
 });
 

@@ -596,8 +596,8 @@ async function getGoogleGenAIClass() {
 }
 
 // Smart Gemini Client Builder: ALWAYS tries Standard AI Studio FIRST (works with AQ. & AIza keys without 403 Vertex disabled errors!), Vertex Express as secondary fallback!
-const GEMINI_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3-flash-preview'];
-const GEMINI_VISION_MODELS = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3-flash-preview'];
+const GEMINI_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
+const GEMINI_VISION_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
 
 async function createGeminiClientBundle(apiKey) {
   if (!apiKey) return { primary: null, clients: [], isAQKey: false, Type: null };
@@ -1164,6 +1164,49 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
   }
 }
 
+let cachedGroqModels = { ids: [], fetchedAt: 0 };
+const GROQ_DEPRECATED_RE = /^(deepseek-r1-distill-llama-70b|qwen-2\.5-coder-32b|qwen-2\.5-32b|mixtral-8x7b-32768|gemma2-9b-it|gemma-7b-it)$/i;
+const GROQ_NON_CHAT_RE = /(whisper|guard|orpheus|tts|embed|playai|distil-whisper|prompt-guard|safeguard|compound-beta-mini)/i;
+
+async function getActiveGroqChatModels(groqKey) {
+  const now = Date.now();
+  if (cachedGroqModels.ids.length > 0 && (now - cachedGroqModels.fetchedAt) < 30 * 60 * 1000) {
+    return cachedGroqModels.ids;
+  }
+  const fallbackIds = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+  try {
+    const res = await fetchWithTimeout(
+      'https://api.groq.com/openai/v1/models',
+      { headers: { 'Authorization': `Bearer ${groqKey}` } },
+      2500
+    );
+    if (!res || !res.ok) return fallbackIds;
+    const data = await res.json().catch(() => null);
+    const list = Array.isArray(data?.data) ? data.data : [];
+    const ids = list
+      .map(item => String(item?.id || '').trim())
+      .filter(id => id && !GROQ_NON_CHAT_RE.test(id) && !GROQ_DEPRECATED_RE.test(id));
+    if (!ids.length) return fallbackIds;
+
+    const scoreModel = (id) => {
+      if (/^openai\/gpt-oss-120b$/i.test(id)) return 100;
+      if (/^llama-3\.3-70b-versatile$/i.test(id)) return 95;
+      if (/llama-4.*maverick|llama-4.*scout/i.test(id)) return 90;
+      if (/^qwen\/qwen3/i.test(id)) return 85;
+      if (/^openai\/gpt-oss-20b$/i.test(id)) return 80;
+      if (/70b|120b/i.test(id)) return 75;
+      if (/^llama-3\.1-8b-instant$/i.test(id)) return 70;
+      if (/llama-3/i.test(id)) return 60;
+      return 30;
+    };
+    const sorted = Array.from(new Set(ids)).sort((a, b) => scoreModel(b) - scoreModel(a));
+    cachedGroqModels = { ids: sorted, fetchedAt: now };
+    return sorted;
+  } catch (e) {
+    return fallbackIds;
+  }
+}
+
 async function callGroqChatCompletion({ model, systemPrompt, userPrompt, messages, temperature = 0.6, maxTokens = 1000, timeoutMs = 5000 }) {
   const groqKey = getCleanGroqApiKey();
   if (!groqKey) {
@@ -1177,14 +1220,14 @@ async function callGroqChatCompletion({ model, systemPrompt, userPrompt, message
         { role: 'user', content: cleanText(userPrompt, 6000) }
       ];
 
+  const liveModels = await getActiveGroqChatModels(groqKey);
+  const requested = (model && !GROQ_DEPRECATED_RE.test(model) && liveModels.includes(model)) ? model : '';
   const modelsToTry = Array.from(new Set([
-    model || 'llama-3.3-70b-versatile',
-    'llama-3.3-70b-versatile',
-    'llama-3.1-8b-instant',
-    'deepseek-r1-distill-llama-70b'
-  ]));
+    ...(requested ? [requested] : []),
+    ...liveModels
+  ])).slice(0, 3);
 
-  let lastErr = null;
+  const errors = [];
   for (const mName of modelsToTry) {
     try {
       const response = await fetchWithTimeout(
@@ -1207,7 +1250,7 @@ async function callGroqChatCompletion({ model, systemPrompt, userPrompt, message
 
       if (!response.ok) {
         const errText = await response.text().catch(() => '');
-        lastErr = new Error(`Groq API (${mName} -> ${response.status}): ${cleanText(errText, 180)}`);
+        errors.push(`${mName} -> ${response.status}: ${cleanText(errText, 120)}`);
         if (response.status === 401 || response.status === 403) {
           break;
         }
@@ -1221,10 +1264,10 @@ async function callGroqChatCompletion({ model, systemPrompt, userPrompt, message
         return content;
       }
     } catch (e) {
-      lastErr = e;
+      errors.push(`${mName} -> ${cleanText(e?.message || e, 90)}`);
     }
   }
-  throw lastErr || new Error('Groq returned an empty response');
+  throw new Error(errors.length ? `Groq API (${errors.join(' | ')})` : 'Groq returned an empty response');
 }
 
 // Cloudflare Workers AI Text Chat Completion (Uses the user's CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN!)
@@ -1445,6 +1488,17 @@ function normalizeSourceSite(url, sourceLabel) {
   }
 }
 
+function isSpamNewsItem(title, srcName, link) {
+  const combined = `${title || ''} ${srcName || ''} ${link || ''}`;
+  if (/\[?\s*watch[\s\-_]*(?:123movies|online|free|full\s*movie|hd|here|now)\b/i.test(title || '')) return true;
+  if (/\(\s*(?:full\s*movie|free\s*online|hindi\s*dubbed|1080p|720p|4k\s*hd|camrip|hdts|web-?dl)\s*\)/i.test(title || '')) return true;
+  if (/\b(123movies|filmyzilla|hdhub4u|mp4moviez|vegamovies|putlocker|gomovies|fmovies|soap2day|yesmovies|bflix|moviesflix|bolly4u|khatrimaza|worldfree4u|isaimini|tamilrockers|movierulz|jiorockers|pagalmovies|skymovieshd|9xmovies|extramovies|cinevood|mkvcinemas|fullmovie|watch\s+full\s+movie|free\s+movie\s+download|streamtape|doodstream|terabox|tamilblasters|khatrimazafull|filmy4wap|moviesda|tamilyogi)\b/i.test(combined)) {
+    return true;
+  }
+  if (/\b(?:hindi\s*dubbed|dual\s*audio)\s+(?:full\s*)?movie\b/i.test(title || '')) return true;
+  return false;
+}
+
 async function fetchFreeLiveWebSearchSnippets(promptText, history, preRewrittenQuery) {
   const searchQuery = preRewrittenQuery || await rewriteSearchQueryWithAI(promptText, history);
   if (!searchQuery) return { brief: '', sources: [], query: '' };
@@ -1470,7 +1524,7 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history, preRewrittenQ
   const ddgSources = [];
   const seenUrls = new Set();
 
-  // 1. Google News RSS (extracts headline + real link + publisher source!)
+  // 1. Google News RSS (extracts headline + real link + publisher source, filtering out piracy/spam!)
   const newsTask = (async () => {
     try {
       const rssUrl = isTopNews
@@ -1491,7 +1545,7 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history, preRewrittenQ
           const link = String(rawLink).replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim();
           const pubDate = String(rawPub).replace(/<!\[CDATA\[|\]\]>/g, '').trim();
           const srcName = String(rawSrc).replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim();
-          if (title) {
+          if (title && !isSpamNewsItem(title, srcName, link)) {
             items.push(pubDate ? `${title} (${pubDate.slice(0, 16)})` : title);
             if (link && /^https?:\/\//i.test(link) && !seenUrls.has(link) && newsSources.length < 4) {
               seenUrls.add(link);
@@ -1690,7 +1744,7 @@ async function runDirectGeminiLiveSearchReply({ prompt, geminiClients, contextPr
   return null;
 }
 
-// AGENT 2: Deep Thinker / Coder (Smart Model Picker: DeepSeek R1 70B for Logic/Math, Qwen 2.5 Coder 32B for Code, Llama 3.3 70B for Chat)
+// AGENT 2: Deep Thinker / Coder (Dynamic Live Groq Model Picker — no deprecated model IDs)
 async function runAgent2GroqDeepThinker({ prompt, researchBrief, contextPrefix, liveAppStateBlock, priorHistory, systemInstruction, preferredModel }) {
   const historyMsgs = [];
   if (Array.isArray(priorHistory) && priorHistory.length) {
@@ -1707,14 +1761,24 @@ async function runAgent2GroqDeepThinker({ prompt, researchBrief, contextPrefix, 
 
   const userPayload = `${contextPrefix}${liveAppStateBlock}${researchSection}User Message: ${prompt}`;
 
+  const groqKey = getCleanGroqApiKey();
+  const liveModels = groqKey ? await getActiveGroqChatModels(groqKey) : [];
   const isCodeQuery = /\b(code|coding|program|python|javascript|html|css|react|node|sql|bug|error|function|script)\b|कोड|प्रोग्राम/i.test(prompt);
   const isDeepReasoningQuery = /\b(logic|deep|math|solve|calculate|reason|algorithm|kaise\s*kaam|samjhao|explain)\b|लॉजिक|गणित/i.test(prompt);
 
-  const selectedPrimaryModel = preferredModel || (
-    isDeepReasoningQuery
-      ? 'deepseek-r1-distill-llama-70b'
-      : (isCodeQuery ? 'qwen-2.5-coder-32b' : 'llama-3.3-70b-versatile')
-  );
+  const pickBest = () => {
+    if (isDeepReasoningQuery) {
+      return liveModels.find(m => /gpt-oss-120b|qwen3|llama-3\.3-70b|llama-4/i.test(m)) || liveModels[0];
+    }
+    if (isCodeQuery) {
+      return liveModels.find(m => /qwen3|coder|gpt-oss-120b|llama-3\.3-70b/i.test(m)) || liveModels[0];
+    }
+    return liveModels[0] || 'llama-3.3-70b-versatile';
+  };
+
+  const selectedPrimaryModel = (preferredModel && !GROQ_DEPRECATED_RE.test(preferredModel))
+    ? preferredModel
+    : pickBest();
 
   return await callGroqChatCompletion({
     model: selectedPrimaryModel,
@@ -3822,7 +3886,7 @@ app.get('/api/ai/gemini-diag', async (req, res) => {
   const results = [];
   if (validKey) {
     const bundle = await createGeminiClientBundle(validKey);
-    const testModels = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-2.5-flash'];
+    const testModels = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
     for (let i = 0; i < bundle.clients.length; i++) {
       const client = bundle.clients[i];
       const mode = (i === 0) ? 'standard_ai_studio' : 'vertex_express';
@@ -3838,17 +3902,31 @@ app.get('/api/ai/gemini-diag', async (req, res) => {
           results.push({ mode, model, searchTool: true, ok: false, error: redact(e?.message || e) });
         }
       }
+      // Also test plain chat WITHOUT search grounding on standard_ai_studio to separate search quota from general quota
+      if (i === 0) {
+        try {
+          const plainResp = await client.models.generateContent({
+            model: 'gemini-3.5-flash-lite',
+            contents: 'Reply with OK'
+          });
+          results.push({ mode, model: 'gemini-3.5-flash-lite', searchTool: false, ok: Boolean(plainResp?.text), sample: cleanText(plainResp?.text || '', 40) });
+        } catch (e) {
+          results.push({ mode, model: 'gemini-3.5-flash-lite', searchTool: false, ok: false, error: redact(e?.message || e) });
+        }
+      }
     }
   }
 
-  // Also diagnose Groq LPU without leaking key
-  let groqDiag = { configured: Boolean(getCleanGroqApiKey()), ok: false };
-  if (groqDiag.configured) {
+  // Also diagnose Groq LPU live models without leaking key
+  const groqKey = getCleanGroqApiKey();
+  let groqDiag = { configured: Boolean(groqKey), ok: false, activeModels: [] };
+  if (groqKey) {
+    const activeModels = await getActiveGroqChatModels(groqKey);
     try {
-      const gOut = await callGroqChatCompletion({ model: 'llama-3.3-70b-versatile', userPrompt: 'Reply OK', maxTokens: 5, timeoutMs: 3500 });
-      groqDiag = { configured: true, ok: Boolean(gOut), sample: cleanText(gOut || '', 30) };
+      const gOut = await callGroqChatCompletion({ userPrompt: 'Reply OK', maxTokens: 8, timeoutMs: 3500 });
+      groqDiag = { configured: true, ok: Boolean(gOut), activeModels: activeModels.slice(0, 6), sample: cleanText(gOut || '', 30) };
     } catch (ge) {
-      groqDiag = { configured: true, ok: false, error: redact(ge?.message || ge) };
+      groqDiag = { configured: true, ok: false, activeModels: activeModels.slice(0, 6), error: redact(ge?.message || ge) };
     }
   }
 

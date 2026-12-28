@@ -79,6 +79,7 @@ const UPCH_SYSTEM_PROMPT = `You are "Zyro AI", the smart, friendly, natural Indi
 
 CONVERSATION STYLE (CRITICAL — LIKE CHATGPT WITH A FRIENDLY INDIAN VIBE):
 - Talk naturally in Hinglish or Hindi (matching the user's language and tone). Be warm, witty, and genuinely helpful—NOT over-dramatic or repetitive.
+- NATURAL CHATGPT-STYLE EMOJI RULE: Use emojis occasionally and naturally based on the mood of the conversation—NOT in every reply and NEVER spam multiple emojis. If the user sends a specific emoji (e.g. 🥳, 😂, ❤️, 🔥, 😭, 🙏, 😎), naturally mirror that same emoji in your reply just like ChatGPT does. For plain factual, news, or serious questions without emojis, use 0 or at most 1 subtle emoji.
 - KEEP REPLIES CRISP & TO THE POINT: For simple questions, casual chat, or date/time questions, reply in 1 to 4 short, natural sentences. NEVER write long boring essays or filler lines like "Main tumhare saath hoon, main har baat samajhne ki koshish karta hoon" or "Kya kar sakta hoon bhai".
 - NEVER REPEAT OR PARROT THE USER'S MESSAGE: Answer directly without echoing back what the user just typed.
 - Only give detailed step-by-step answers when the user actually asks for an explanation, homework help, coding, logic, or a guide.
@@ -101,9 +102,9 @@ VISION / PHOTO ANALYSIS RULE:
 
 BUILT-IN CAPABILITIES & SELF-AWARENESS (CRITICAL — NEVER DENY THESE!):
 - You are a FULL MULTIMODAL AI inside Zyro Play with these built-in powers:
-  1. AI Image Generation: You CAN generate high-quality AI photos/images whenever the user asks (e.g., "photo bana do", "image generate karo"). NEVER say "Main ek text-based AI hoon", "Main photo/image nahi bana sakta", or "I am a text-only AI"! If the user asks "Kya tum photo bana sakte ho?", reply enthusiastically ("Haan bhai, bilkul! Bas batao kaisi photo banwani hai ✨").
+  1. AI Image Generation: You CAN generate high-quality AI photos/images whenever the user asks (e.g., "photo bana do", "image generate karo"). NEVER say "Main ek text-based AI hoon", "Main photo/image nahi bana sakta", or "I am a text-only AI"! If the user asks "Kya tum photo bana sakte ho?", reply enthusiastically ("Haan bhai, bilkul! Bas batao kaisi photo banwani hai").
   2. Photo Vision: You CAN see and analyze photos uploaded by the user.
-  3. Live Google Search: You have access to live Google Search via Gemini for latest news, current CM/PM/leaders, elections, cricket scores, prices, weather, and up-to-date 2025–2026+ facts. NEVER claim "mere paas real-time updates nahi hain" when live search data is provided or available.
+  3. Live Web & Google Search: You can search live Google News, Wikipedia, and Google Search for latest news, current CM/PM/leaders, elections, movie releases, cricket scores, prices, weather, and up-to-date facts. NEVER falsely claim "Maine Google search kiya hai" if no live search data is provided, and NEVER guess old 2019–2023 dates when live results are missing—be honest!
   4. Voice Input & Google Tools: Users can talk to you by voice and save/share replies.
 
 PLATFORM & SAFETY RULES (ONLY WHEN RELEVANT OR ASKED):
@@ -594,7 +595,10 @@ async function getGoogleGenAIClass() {
   return sdk.GoogleGenAI;
 }
 
-// Smart Gemini Client Builder: supports BOTH "AQ." (Vertex Express -> Standard auto-fallback) and "AIza..." keys!
+// Smart Gemini Client Builder: ALWAYS tries Standard AI Studio FIRST (works with AQ. & AIza keys without 403 Vertex disabled errors!), Vertex Express as secondary fallback!
+const GEMINI_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3-flash-preview'];
+const GEMINI_VISION_MODELS = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3-flash-preview'];
+
 async function createGeminiClientBundle(apiKey) {
   if (!apiKey) return { primary: null, clients: [], isAQKey: false, Type: null };
   const sdk = await getGoogleGenAISDK();
@@ -602,6 +606,15 @@ async function createGeminiClientBundle(apiKey) {
   const headers = { 'User-Agent': 'aistudio-build' };
   const clients = [];
 
+  // Primary: Standard Google AI Studio endpoint (supports AQ. and AIza keys)
+  try {
+    clients.push(new sdk.GoogleGenAI({
+      apiKey,
+      httpOptions: { headers }
+    }));
+  } catch (e) {}
+
+  // Secondary fallback for AQ. keys if project has Vertex AI Express enabled
   if (isAQKey) {
     try {
       clients.push(new sdk.GoogleGenAI({
@@ -610,17 +623,6 @@ async function createGeminiClientBundle(apiKey) {
         httpOptions: { headers }
       }));
     } catch (e) {}
-    try {
-      clients.push(new sdk.GoogleGenAI({
-        apiKey,
-        httpOptions: { headers }
-      }));
-    } catch (e) {}
-  } else {
-    clients.push(new sdk.GoogleGenAI({
-      apiKey,
-      httpOptions: { headers }
-    }));
   }
 
   return {
@@ -629,6 +631,127 @@ async function createGeminiClientBundle(apiKey) {
     isAQKey,
     Type: sdk.Type
   };
+}
+
+// Extract verified web source citations from Gemini grounding metadata
+function extractGeminiGroundingSources(resp) {
+  const sources = [];
+  const seen = new Set();
+  try {
+    const chunks = resp?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    for (const ch of chunks) {
+      const uri = String(ch?.web?.uri || '').trim();
+      const title = cleanText(ch?.web?.title || '', 120);
+      if (!uri || !/^https?:\/\//i.test(uri) || seen.has(uri)) continue;
+      seen.add(uri);
+      let site = '';
+      try { site = new URL(uri).hostname.replace(/^www\./, ''); } catch (e) { site = 'web'; }
+      sources.push({
+        title: title || site,
+        url: uri,
+        site: site,
+        kind: site.includes('wikipedia.org') ? 'wiki' : 'web'
+      });
+      if (sources.length >= 6) break;
+    }
+  } catch (e) {}
+  return sources;
+}
+
+// =====================================================
+// PHASE 2: VERIFIED FACT CACHE + FEEDBACK / CORRECTION LEARNING STORE
+// =====================================================
+const ZYRO_BRAIN_STORE_PATH = path.join(process.env.VERCEL ? '/tmp' : rootDir, 'zyro_brain_store.json');
+const ZYRO_FACT_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours auto-refresh
+
+let zyroBrainStore = {
+  verifiedFacts: [],
+  factCache: {},
+  feedbackLog: []
+};
+
+function loadZyroBrainStore() {
+  try {
+    if (fs.existsSync(ZYRO_BRAIN_STORE_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(ZYRO_BRAIN_STORE_PATH, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        zyroBrainStore = {
+          verifiedFacts: Array.isArray(parsed.verifiedFacts) ? parsed.verifiedFacts : [],
+          factCache: (parsed.factCache && typeof parsed.factCache === 'object') ? parsed.factCache : {},
+          feedbackLog: Array.isArray(parsed.feedbackLog) ? parsed.feedbackLog : []
+        };
+      }
+    }
+  } catch (e) {}
+}
+
+function saveZyroBrainStore() {
+  try {
+    // Keep store lightweight
+    zyroBrainStore.feedbackLog = (zyroBrainStore.feedbackLog || []).slice(-120);
+    zyroBrainStore.verifiedFacts = (zyroBrainStore.verifiedFacts || []).slice(-120);
+    const cacheKeys = Object.keys(zyroBrainStore.factCache || {});
+    if (cacheKeys.length > 80) {
+      cacheKeys
+        .sort((a, b) => (zyroBrainStore.factCache[a]?.verifiedAt || 0) - (zyroBrainStore.factCache[b]?.verifiedAt || 0))
+        .slice(0, cacheKeys.length - 80)
+        .forEach(k => delete zyroBrainStore.factCache[k]);
+    }
+    fs.writeFileSync(ZYRO_BRAIN_STORE_PATH, JSON.stringify(zyroBrainStore, null, 2), 'utf8');
+  } catch (e) {}
+}
+
+loadZyroBrainStore();
+
+function normalizeCacheKey(q) {
+  return cleanText(String(q || '').toLowerCase(), 200)
+    .replace(/[^a-z0-9\u0900-\u097F\s]/gi, ' ')
+    .replace(/\b(bhai|bro|please|pls|batao|bata|hai|hain|kaun|kon|kya|ke|ka|ki|me|abhi|ji)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function findMatchingVerifiedFacts(promptText, history) {
+  const facts = Array.isArray(zyroBrainStore.verifiedFacts) ? zyroBrainStore.verifiedFacts : [];
+  if (!facts.length) return [];
+  const combined = `${String(promptText || '')} ${(Array.isArray(history) ? history.slice(-2).map(h => h?.text || '').join(' ') : '')}`.toLowerCase();
+  const tokens = combined.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+  if (!tokens.length) return [];
+
+  return facts.filter(f => {
+    const kws = Array.isArray(f.keywords) && f.keywords.length
+      ? f.keywords
+      : String(f.topic || f.fact || '').toLowerCase().split(/\s+/).filter(w => w.length >= 3);
+    const hits = kws.filter(k => combined.includes(String(k).toLowerCase()));
+    return hits.length >= Math.min(2, Math.max(1, kws.length));
+  }).slice(0, 4);
+}
+
+function getCachedLiveResearch(normalizedQuery) {
+  if (!normalizedQuery || normalizedQuery === '__TOP_INDIA_NEWS__') return null;
+  const key = normalizeCacheKey(normalizedQuery);
+  if (!key || key.length < 4) return null;
+  const entry = zyroBrainStore.factCache?.[key];
+  if (!entry || !entry.brief) return null;
+  if (Date.now() - (entry.verifiedAt || 0) > (entry.ttlMs || ZYRO_FACT_CACHE_TTL_MS)) {
+    delete zyroBrainStore.factCache[key];
+    return null;
+  }
+  return entry;
+}
+
+function setCachedLiveResearch(normalizedQuery, brief, sources) {
+  if (!normalizedQuery || normalizedQuery === '__TOP_INDIA_NEWS__' || !brief) return;
+  const key = normalizeCacheKey(normalizedQuery);
+  if (!key || key.length < 4) return;
+  zyroBrainStore.factCache[key] = {
+    query: normalizedQuery,
+    brief: String(brief).slice(0, 2200),
+    sources: Array.isArray(sources) ? sources.slice(0, 6) : [],
+    verifiedAt: Date.now(),
+    ttlMs: ZYRO_FACT_CACHE_TTL_MS
+  };
+  saveZyroBrainStore();
 }
 
 // =====================================================
@@ -974,22 +1097,23 @@ function shouldUseWebSearch(promptText, history) {
   const t = String(promptText).toLowerCase();
   // Do not trigger web search for internal Zyro Play app commands
   if (/\b(dark mode|light mode|profile|username|fun zone|notification|settings|zyro|gyro|poll|coin wallet)\b/i.test(t) &&
-      !/\b(google\s*search|live\s*search|search\s*kar|news|score|weather|cm|pm|chief\s*minister|prime\s*minister)\b/i.test(t)) {
+      !/\b(google\s*search|live\s*search|search\s*kar|news|score|weather|cm|pm|chief\s*minister|prime\s*minister|movie|release)\b/i.test(t)) {
     return false;
   }
 
-  // Trigger live Google Search via Gemini for real-time news, current leaders/officeholders, elections, prices, scores, weather, releases, or explicit search requests
-  const liveDirectRegex = /\b(news|latest|today|aaj\s*ki|aaj\s*ka|weather|mausam|temperature|barish|live\s*score|cricket\s*score|ipl|match\s*score|world\s*cup|bitcoin|btc|crypto|stock\s*price|share\s*price|gold\s*rate|petrol|diesel|nifty|sensex|breaking\s*news|current\s*affairs|present|current|currently|abhi\s*kaun|abhi\s*kya|ab\s*kaun|cm|chief\s*minister|pm|prime\s*minister|president|governor|minister|mantri|mukhyamantri|pradhanmantri|rashtrapati|election|chunav|winner|champion|ceo|captain|coach|release\s*date|box\s*office|collection|2025|2026|2027|trending|viral|google\s*search|live\s*search|web\s*search|search\s*kar|search\s*karke|net\s*par|internet\s*par|online\s*check|check\s*karo|check\s*kar|confirm\s*kar|verify\s*kar|live\s*update|real[\s-]*time)\b|खबर|खबरें|ताज़ा|ताजा|मौसम|चुनाव|मुख्यमंत्री|प्रधानमंत्री|अभी कौन|ताजा अपडेट|गूगल सर्च|सर्च करके/i;
+  // Trigger live research for news, current leaders, movies/releases, bios, full names, Wikipedia-type facts, sports, weather, prices, or explicit search requests
+  const liveDirectRegex = /\b(news|latest|today|aaj\s*ki|aaj\s*ka|weather|mausam|temperature|barish|live\s*score|cricket\s*score|ipl|match\s*score|world\s*cup|bitcoin|btc|crypto|stock\s*price|share\s*price|gold\s*rate|petrol|diesel|nifty|sensex|breaking\s*news|current\s*affairs|present|current|currently|abhi\s*kaun|abhi\s*kya|ab\s*kaun|cm|chief\s*minister|pm|prime\s*minister|president|governor|minister|mantri|mukhyamantri|pradhanmantri|rashtrapati|election|chunav|winner|champion|ceo|captain|coach|movie|film|release|released|releasing|kab\s*release|release\s*hui|release\s*hogi|release\s*date|trailer|teaser|cast|director|actor|actress|box\s*office|collection|upcoming|wiki|wikipedia|biography|bio|full\s*name|pura\s*name|poora\s*naam|pura\s*naam|real\s*name|asli\s*naam|who\s*is|who\s*was|kab\s*hua|kab\s*paida|2024|2025|2026|2027|2028|trending|viral|google\s*search|live\s*search|web\s*search|search\s*kar|search\s*karke|net\s*par|internet\s*par|online\s*check|check\s*karo|check\s*kar|confirm\s*kar|verify\s*kar|live\s*update|real[\s-]*time)\b|खबर|खबरें|ताज़ा|ताजा|मौसम|चुनाव|मुख्यमंत्री|प्रधानमंत्री|अभी कौन|ताजा अपडेट|गूगल सर्च|सर्च करके|रिलीज़|रिलीज|फिल्म|मूवी|पूरा नाम|असली नाम/i;
   if (liveDirectRegex.test(t)) {
     return true;
   }
 
-  // Follow-up verification check: e.g. user challenges or follows up on a recent live-fact turn ("Nahi vijay Thalapathi hai", "dekhlo", "galat hai")
+  // Smart follow-up detection: short follow-up after a factual/live turn ("Pura name batao", "Kab?", "Unki party?", "Nahi Vijay hai")
   if (Array.isArray(history) && history.length > 0) {
     const recentText = history.slice(-3).map(h => String(h?.text || h?.parts?.[0]?.text || '')).join(' ').toLowerCase();
-    const isRecentLiveTopic = /\b(cm|chief\s*minister|pm|prime\s*minister|president|election|chunav|2025|2026|2027|news|score|ipl|match|weather|price|rate|winner|minister)\b/i.test(recentText);
-    const isFollowUpChallenge = /\b(nahi|galat|wrong|no|hai|hain|ban\s*gaye|bana|bana\s*hai|dekhlo|dekh\s*lo|pata\s*kar|check|confirm|sach|sahi)\b/i.test(t);
-    if (isRecentLiveTopic && isFollowUpChallenge) {
+    const isRecentLiveTopic = /\b(cm|chief\s*minister|pm|prime\s*minister|president|election|chunav|movie|film|release|actor|actress|avengers|king|stalin|vijay|2025|2026|2027|news|score|ipl|match|weather|price|rate|winner|minister|wiki|who\s*is)\b/i.test(recentText);
+    const wordCount = t.trim().split(/\s+/).filter(Boolean).length;
+    const isFollowUp = /\b(nahi|galat|wrong|no|hai|hain|ban\s*gaye|bana|bana\s*hai|dekhlo|dekh\s*lo|pata\s*kar|check|confirm|sach|sahi|pura|poora|full|name|naam|real|asli|kab|kahan|kyun|kaise|kaun|kon|uska|unki|unke|iska|iski|detail|details|more|aur|phir|fir|date|kab\s*tak|wiki)\b|पूरा|नाम|कब|कहाँ|कौन|गलत|नहीं/i.test(t);
+    if (isRecentLiveTopic && (isFollowUp || wordCount <= 5)) {
       return true;
     }
   }
@@ -1104,7 +1228,7 @@ async function callGroqChatCompletion({ model, systemPrompt, userPrompt, message
 }
 
 // Cloudflare Workers AI Text Chat Completion (Uses the user's CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN!)
-async function callCloudflareWorkersAIChat({ prompt, researchBrief, contextPrefix, liveAppStateBlock, priorHistory, systemInstruction }) {
+async function callCloudflareWorkersAIChat({ prompt, researchBrief, researchAttempted, sources, contextPrefix, liveAppStateBlock, priorHistory, systemInstruction }) {
   const { accountId, apiToken, configured } = getCloudflareCredentials();
   if (!configured) return null;
 
@@ -1118,11 +1242,13 @@ async function callCloudflareWorkersAIChat({ prompt, researchBrief, contextPrefi
   }
 
   const researchSection = researchBrief
-    ? `[LIVE WEB SEARCH DATA - TRUST THIS 100% OVER OLD TRAINING DATA]\n${researchBrief}\n[END LIVE WEB SEARCH DATA]\n\n`
-    : '';
+    ? `[LIVE WEB & WIKIPEDIA SEARCH DATA - TRUST THIS 100% OVER OLD TRAINING DATA]\n${researchBrief}\n[END LIVE WEB SEARCH DATA]\n\n`
+    : (researchAttempted
+        ? `[LIVE SEARCH STATUS: NO VERIFIED CURRENT RESULTS FOUND. CRITICAL: Be honest and say in short Hinglish that you could not find a confirmed latest update right now. DO NOT lie saying "maine Google search kiya hai" and DO NOT guess old movies/2019–2023 dates!]\n\n`
+        : '');
 
   const messages = [
-    { role: 'system', content: cleanText(systemInstruction, 4500) },
+    { role: 'system', content: cleanText(systemInstruction, 4800) },
     ...historyMsgs,
     { role: 'user', content: `${contextPrefix}${liveAppStateBlock}${researchSection}User Message: ${prompt}` }
   ];
@@ -1146,10 +1272,10 @@ async function callCloudflareWorkersAIChat({ prompt, researchBrief, contextPrefi
           body: JSON.stringify({
             messages,
             max_tokens: 800,
-            temperature: researchBrief ? 0.35 : 0.65
+            temperature: (researchBrief || researchAttempted) ? 0.3 : 0.65
           })
         },
-        6000
+        6500
       );
       if (res && res.ok) {
         const data = await res.json().catch(() => null);
@@ -1157,10 +1283,12 @@ async function callCloudflareWorkersAIChat({ prompt, researchBrief, contextPrefi
           data?.result?.response || data?.result?.choices?.[0]?.message?.content || '',
           12000
         );
-        if (reply && reply.length >= 6) {
+        if (reply && reply.length >= 4) {
+          const cleanSources = Array.isArray(sources) ? sources : [];
           return {
             text: reply,
             toolActions: [],
+            sources: cleanSources,
             pipeline: researchBrief ? 'cloudflare-live-web-search' : 'cloudflare-workers-ai-llama',
             agentsUsed: [researchBrief ? '🟢 Cloudflare AI + Live Web Search' : `🟢 Cloudflare AI (${cfModel.split('/').pop()})`]
           };
@@ -1184,14 +1312,22 @@ function isGenericNewsQuery(promptText) {
 
 function isTimeSensitiveQuery(promptText, history) {
   const t = String(promptText || '');
-  if (/\b(news|breaking|latest|today|aaj|current|currently|present|abhi|cm|chief\s*minister|pm|prime\s*minister|president|governor|minister|mukhyamantri|pradhanmantri|election|chunav|winner|score|ipl|match|weather|mausam|price|rate|2026|2027|live)\b|आज|खबर|ताजा|अभी|मुख्यमंत्री|प्रधानमंत्री|चुनाव/i.test(t)) {
+  if (/\b(news|breaking|latest|today|aaj|current|currently|present|abhi|cm|chief\s*minister|pm|prime\s*minister|president|governor|minister|mukhyamantri|pradhanmantri|election|chunav|winner|score|ipl|match|weather|mausam|price|rate|live)\b|आज|खबर|ताजा|अभी|मुख्यमंत्री|प्रधानमंत्री|चुनाव/i.test(t)) {
     return true;
   }
   if (Array.isArray(history) && history.length) {
     const prev = history.slice(-2).map(h => String(h?.text || h?.parts?.[0]?.text || '')).join(' ');
-    return /\b(cm|chief\s*minister|pm|prime\s*minister|news|breaking|2026|2027|election|score|weather)\b/i.test(prev);
+    if (/\b(movie|film|release|actor|actress|full\s*name|pura\s*name|poora\s*naam|wiki|biography)\b/i.test(t)) {
+      return false; // Movies/bios/full names benefit from Wikipedia + News combined!
+    }
+    return /\b(news|breaking|election|score|weather|price|rate)\b/i.test(prev);
   }
   return false;
+}
+
+function isEntityOrMovieQuery(promptText, history) {
+  const combined = `${String(promptText || '')} ${(Array.isArray(history) ? history.slice(-2).map(h => h?.text || '').join(' ') : '')}`;
+  return /\b(movie|film|release|released|releasing|trailer|teaser|cast|director|actor|actress|box\s*office|avengers|doomsday|king|srk|shah\s*rukh|sharukh|full\s*name|pura\s*name|poora\s*naam|pura\s*naam|real\s*name|asli\s*naam|wiki|wikipedia|biography|bio|who\s*is|who\s*was)\b|फिल्म|मूवी|रिलीज़|रिलीज|पूरा नाम|असली नाम/i.test(combined);
 }
 
 function buildCleanWebSearchQuery(promptText, history) {
@@ -1205,8 +1341,11 @@ function buildCleanWebSearchQuery(promptText, history) {
     .replace(/\bandhrapradesh\b/gi, 'Andhra Pradesh')
     .replace(/\bhimachalpradesh\b/gi, 'Himachal Pradesh')
     .replace(/\bwestbengal\b/gi, 'West Bengal')
+    .replace(/\bsharukh\b/gi, 'Shah Rukh')
+    .replace(/\bshahrukh\b/gi, 'Shah Rukh')
     .replace(/\bthalapathi\b/gi, 'Thalapathy')
-    .replace(/\b(bhai|bro|please|pls|batao|bata|batana|kaun hai|kon hai|kya hai|kab hai|kahan hai|present me|abhi|currently|aaj ki|aaj ka|ab|me|ke|ka|ki|kya|hai|hain|nahi|galat|wrong|ji|dekhlo|dekh lo|google search|live search|search karke|check karo|confirm karo|pata karo)\b/gi, ' ')
+    .replace(/\b(pura\s*name|poora\s*naam|pura\s*naam|full\s*name|asli\s*naam|real\s*name)\b/gi, 'full name')
+    .replace(/\b(bhai|bro|please|pls|batao|bata|batana|btao|kaun hai|kon hai|kya hai|kab hai|kahan hai|kab\s*release\s*hui\s*thi|kab\s*release\s*hogi|release\s*hui\s*thi|release\s*hui\s*hai|release\s*hogi|present me|abhi|currently|aaj ki|aaj ka|dekho|karke|unki|unka|unke|iska|iski|ab|me|mein|ke|ka|ki|kya|hai|hain|tha|thi|the|nahi|galat|wrong|ji|dekhlo|dekh lo|google search|live search|search karke|check karo|confirm karo|pata karo)\b/gi, ' ')
     .replace(/[?!.,'"]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -1217,14 +1356,26 @@ function buildCleanWebSearchQuery(promptText, history) {
   if (/\b(pm|pradhanmantri)\b/i.test(promptText)) {
     q = q.replace(/\b(pm|pradhanmantri)\b/gi, 'Prime Minister');
   }
+  if (/\brelease\b/i.test(promptText) && !/\brelease\b/i.test(q)) {
+    q = `${q} release date`.trim();
+  }
 
-  // If current message was a short follow-up (like "Vijay Thalapathy"), blend context from previous user question
-  if (q.split(' ').length <= 3 && Array.isArray(history) && history.length) {
-    const prevUser = [...history].reverse().find(h => h && h.role === 'user' && h.text);
+  // If current message is a short follow-up (like "full name", "Vijay Thalapathy", "kab"), blend context from previous turns
+  if (q.split(' ').length <= 4 && Array.isArray(history) && history.length) {
+    const prevContext = [...history].reverse().slice(0, 2);
+    const prevUser = prevContext.find(h => h && h.role === 'user' && h.text);
+    const prevModel = prevContext.find(h => h && h.role !== 'user' && h.text);
     if (prevUser && prevUser.text) {
       const prevClean = buildCleanWebSearchQuery(prevUser.text, []);
       if (prevClean && prevClean !== '__TOP_INDIA_NEWS__' && !q.toLowerCase().includes(prevClean.toLowerCase())) {
         q = `${prevClean} ${q}`.trim();
+      }
+    }
+    // Extract short capitalized entity name from previous AI reply (e.g. "Vijay") when asking "Pura name batao"
+    if (/\bfull name\b/i.test(q) && prevModel && prevModel.text) {
+      const mEnt = prevModel.text.match(/\b(Vijay|Stalin|Modi|Yogi|Rahul|Shah Rukh|Salman|Akshay|Prabhas)\b/i);
+      if (mEnt && !q.toLowerCase().includes(mEnt[1].toLowerCase())) {
+        q = `${q} ${mEnt[1]}`.trim();
       }
     }
   }
@@ -1232,33 +1383,126 @@ function buildCleanWebSearchQuery(promptText, history) {
   return q || cleanText(promptText, 120);
 }
 
-async function fetchFreeLiveWebSearchSnippets(promptText, history) {
-  const searchQuery = buildCleanWebSearchQuery(promptText, history);
-  if (!searchQuery) return '';
+// Smart AI Search Query Rewriter (fast Cloudflare 8B / Groq 8B) for messy Hinglish & follow-up questions
+async function rewriteSearchQueryWithAI(promptText, history) {
+  if (isGenericNewsQuery(promptText)) return '__TOP_INDIA_NEWS__';
+  const fallbackQ = buildCleanWebSearchQuery(promptText, history);
+
+  // Only invoke LLM rewriter when there is conversation history or longer messy Hinglish text
+  const needsSmartRewrite = (Array.isArray(history) && history.length > 0 && promptText.split(/\s+/).length <= 12) ||
+    /\b(google|search|karke|dekho|unki|iska|pura|poora|kab|hui|hogi|batao)\b/i.test(promptText);
+  if (!needsSmartRewrite) return fallbackQ;
+
+  const recentCtx = Array.isArray(history) && history.length
+    ? history.slice(-3).map(h => `${h.role === 'user' ? 'User' : 'AI'}: ${cleanText(h.text || '', 160)}`).join('\n')
+    : '';
+  const rewriteSys = 'Convert the user message (Hinglish/Hindi/English + recent chat context) into ONE clean, concise English Google/Wikipedia search query (3 to 8 words). Output ONLY the search query string, no quotes, no explanation. Examples:\n"Avengers Doomsday kab release Hui thi" -> Avengers Doomsday release date\n"Sharukh Khan ki king movie kab release hogi" -> Shah Rukh Khan King movie release date\nContext: User: Tamilnadu ka cm kaun hai | AI: Vijay | User: Pura name batao -> Tamil Nadu CM Vijay full name';
+  const rewriteUser = `${recentCtx ? `Recent chat:\n${recentCtx}\n` : ''}User message: ${cleanText(promptText, 240)}`;
+
+  // Try fast Cloudflare 8B (zero cost, super quick!)
+  const cfCreds = getCloudflareCredentials();
+  if (cfCreds.configured) {
+    try {
+      const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfCreds.accountId)}/ai/run/@cf/meta/llama-3.1-8b-instruct`;
+      const res = await fetchWithTimeout(
+        cfUrl,
+        {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${cfCreds.apiToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: [
+              { role: 'system', content: rewriteSys },
+              { role: 'user', content: rewriteUser }
+            ],
+            max_tokens: 30,
+            temperature: 0.0
+          })
+        },
+        2200
+      );
+      if (res && res.ok) {
+        const data = await res.json().catch(() => null);
+        const rewritten = cleanText(data?.result?.response || '', 100)
+          .replace(/^["'`]+|["'`]+$/g, '')
+          .replace(/\n[\s\S]*/g, '')
+          .trim();
+        if (rewritten && rewritten.split(/\s+/).length >= 2 && rewritten.length <= 90) {
+          return rewritten;
+        }
+      }
+    } catch (e) {}
+  }
+
+  return fallbackQ;
+}
+
+function normalizeSourceSite(url, sourceLabel) {
+  if (sourceLabel && cleanText(sourceLabel, 40)) return cleanText(sourceLabel, 40);
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch (e) {
+    return 'web';
+  }
+}
+
+async function fetchFreeLiveWebSearchSnippets(promptText, history, preRewrittenQuery) {
+  const searchQuery = preRewrittenQuery || await rewriteSearchQueryWithAI(promptText, history);
+  if (!searchQuery) return { brief: '', sources: [], query: '' };
 
   const isTopNews = searchQuery === '__TOP_INDIA_NEWS__';
+  const bypassCache = /\b(abhi|refresh|again|dobara|latest\s*update|aaj\s*ki\s*breaking|breaking\s*news|live\s*score)\b/i.test(promptText || '');
+
+  // Check Phase 2 Verified Fact Cache first (24h TTL)
+  if (!isTopNews && !bypassCache) {
+    const cached = getCachedLiveResearch(searchQuery);
+    if (cached) {
+      return { brief: cached.brief, sources: cached.sources || [], query: searchQuery, cached: true };
+    }
+  }
+
   const timeSensitive = isTopNews || isTimeSensitiveQuery(promptText, history);
+  const entityOrMovie = isEntityOrMovieQuery(promptText, history);
   const newsSnippets = [];
   const wikiSnippets = [];
   const ddgSnippets = [];
+  const newsSources = [];
+  const wikiSources = [];
+  const ddgSources = [];
+  const seenUrls = new Set();
 
-  // Google News RSS (Top India Headlines for generic news; targeted search otherwise)
+  // 1. Google News RSS (extracts headline + real link + publisher source!)
   const newsTask = (async () => {
     try {
       const rssUrl = isTopNews
         ? 'https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en'
         : `https://news.google.com/rss/search?q=${encodeURIComponent(searchQuery)}&hl=en-IN&gl=IN&ceid=IN:en`;
-      const nRes = await fetchWithTimeout(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0 ZyroAI/2.0' } }, 3500);
+      const nRes = await fetchWithTimeout(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0 ZyroAI/2.0' } }, 3800);
       if (nRes && nRes.ok) {
         const xml = await nRes.text();
         const items = [];
-        const itemRegex = /<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?(?:<pubDate>([\s\S]*?)<\/pubDate>)?[\s\S]*?<\/item>/gi;
-        let m;
-        while ((m = itemRegex.exec(xml)) !== null && items.length < (isTopNews ? 6 : 5)) {
-          const title = String(m[1] || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim();
-          const pubDate = String(m[2] || '').replace(/<!\[CDATA\[|\]\]>/g, '').trim();
+        const itemBlocks = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
+        for (const block of itemBlocks) {
+          if (items.length >= (isTopNews ? 6 : 5)) break;
+          const rawTitle = (block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '';
+          const rawLink = (block.match(/<link>([\s\S]*?)<\/link>/i) || [])[1] || '';
+          const rawPub = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1] || '';
+          const rawSrc = (block.match(/<source[^>]*>([\s\S]*?)<\/source>/i) || [])[1] || '';
+          const title = String(rawTitle).replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim();
+          const link = String(rawLink).replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim();
+          const pubDate = String(rawPub).replace(/<!\[CDATA\[|\]\]>/g, '').trim();
+          const srcName = String(rawSrc).replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim();
           if (title) {
             items.push(pubDate ? `${title} (${pubDate.slice(0, 16)})` : title);
+            if (link && /^https?:\/\//i.test(link) && !seenUrls.has(link) && newsSources.length < 4) {
+              seenUrls.add(link);
+              const cleanTitle = srcName ? title.replace(new RegExp(`\\s*-\\s*${srcName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '').trim() : title;
+              newsSources.push({
+                title: cleanText(cleanTitle || title, 90),
+                url: link,
+                site: normalizeSourceSite(link, srcName || 'Google News'),
+                kind: 'news'
+              });
+            }
           }
         }
         if (items.length) {
@@ -1268,11 +1512,12 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history) {
     } catch (e) {}
   })();
 
-  // Only query Wikipedia/DuckDuckGo for non-top-news queries (and discard stale wiki if news already answered a time-sensitive query!)
+  // 2. Wikipedia Search & REST Summary (extracts real Wikipedia URL + full names/movies/facts!)
   const wikiTask = isTopNews ? Promise.resolve() : (async () => {
     try {
-      const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchQuery)}&srlimit=3&format=json&origin=*`;
-      const sRes = await fetchWithTimeout(searchUrl, { headers: { 'User-Agent': 'ZyroAI/2.0 (https://upcomedyhub.vercel.app)' } }, 3500);
+      const wikiSearchQuery = searchQuery.replace(/\b(full\s*name|real\s*name|release\s*date)\b/gi, '').replace(/\s+/g, ' ').trim() || searchQuery;
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(wikiSearchQuery)}&srlimit=3&format=json&origin=*`;
+      const sRes = await fetchWithTimeout(searchUrl, { headers: { 'User-Agent': 'ZyroAI/2.0 (https://upcomedyhub.vercel.app)' } }, 3800);
       if (sRes && sRes.ok) {
         const sJson = await sRes.json().catch(() => null);
         const hits = sJson?.query?.search || [];
@@ -1281,11 +1526,21 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history) {
           for (const title of topTitles) {
             try {
               const sumUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
-              const sumRes = await fetchWithTimeout(sumUrl, { headers: { 'User-Agent': 'ZyroAI/2.0 (https://upcomedyhub.vercel.app)' } }, 2800);
+              const sumRes = await fetchWithTimeout(sumUrl, { headers: { 'User-Agent': 'ZyroAI/2.0 (https://upcomedyhub.vercel.app)' } }, 3000);
               if (sumRes && sumRes.ok) {
                 const sumData = await sumRes.json().catch(() => null);
                 if (sumData?.extract) {
-                  wikiSnippets.push(`Wikipedia (${sumData.title}): ${cleanText(sumData.extract, 420)}`);
+                  wikiSnippets.push(`Wikipedia (${sumData.title}): ${cleanText(sumData.extract, 460)}`);
+                  const pageUrl = sumData?.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(String(sumData.title || title).replace(/\s+/g, '_'))}`;
+                  if (!seenUrls.has(pageUrl) && wikiSources.length < 2) {
+                    seenUrls.add(pageUrl);
+                    wikiSources.push({
+                      title: cleanText(sumData.title || title, 80),
+                      url: pageUrl,
+                      site: 'Wikipedia',
+                      kind: 'wiki'
+                    });
+                  }
                 }
               }
             } catch (e) {}
@@ -1299,6 +1554,7 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history) {
     } catch (e) {}
   })();
 
+  // 3. DuckDuckGo Instant Answer
   const ddgTask = isTopNews ? Promise.resolve() : (async () => {
     try {
       const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(searchQuery)}&format=json&no_html=1&skip_disambig=1`;
@@ -1307,6 +1563,15 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history) {
         const dJson = await dRes.json().catch(() => null);
         if (dJson?.AbstractText) {
           ddgSnippets.push(`Web Summary: ${cleanText(dJson.AbstractText, 380)}`);
+          if (dJson.AbstractURL && /^https?:\/\//i.test(dJson.AbstractURL) && !seenUrls.has(dJson.AbstractURL)) {
+            seenUrls.add(dJson.AbstractURL);
+            ddgSources.push({
+              title: cleanText(dJson.Heading || searchQuery, 80),
+              url: dJson.AbstractURL,
+              site: normalizeSourceSite(dJson.AbstractURL, dJson.AbstractSource || ''),
+              kind: 'web'
+            });
+          }
         }
       }
     } catch (e) {}
@@ -1314,14 +1579,28 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history) {
 
   await Promise.allSettled([newsTask, wikiTask, ddgTask]);
 
-  // For time-sensitive / current-events queries, trust fresh Google News headlines ONLY so old Wikipedia entries never cause contradictions!
-  if (timeSensitive && newsSnippets.length > 0) {
-    return newsSnippets.join('\n\n').slice(0, 2200);
+  // Smart combiner:
+  // - Pure time-sensitive news/CM/politics (non-movie/non-fullname): trust fresh Google News ONLY so stale Wikipedia doesn't contradict!
+  // - Movies, releases, full names, bios, factual queries: combine Google News + Wikipedia cleanly!
+  let combinedBrief = '';
+  let combinedSources = [];
+  if (timeSensitive && !entityOrMovie && newsSnippets.length > 0) {
+    combinedBrief = newsSnippets.join('\n\n').slice(0, 2200);
+    combinedSources = newsSources.slice(0, 4);
+  } else {
+    combinedBrief = [...newsSnippets, ...wikiSnippets, ...ddgSnippets].join('\n\n').slice(0, 2600);
+    combinedSources = [...newsSources.slice(0, 3), ...wikiSources.slice(0, 2), ...ddgSources.slice(0, 1)].slice(0, 5);
   }
-  return [...newsSnippets, ...wikiSnippets, ...ddgSnippets].join('\n\n').slice(0, 2400);
+
+  // Save verified live result in Phase 2 Fact Cache (24h TTL)
+  if (!isTopNews && combinedBrief) {
+    setCachedLiveResearch(searchQuery, combinedBrief, combinedSources);
+  }
+
+  return { brief: combinedBrief, sources: combinedSources, query: searchQuery };
 }
 
-// AGENT 1: Live Researcher (Gemini with Live Google Search Grounding -> Free Live Web Search Backup)
+// AGENT 1: Live Researcher (Gemini with Live Google Search Grounding -> Free Dual Google News + Wikipedia Backup)
 async function runAgent1GeminiLiveResearcher({ prompt, geminiClients, needWebSearch, history }) {
   const clientList = Array.isArray(geminiClients) ? geminiClients.filter(Boolean) : [];
   const recentCtx = Array.isArray(history) && history.length
@@ -1329,9 +1608,8 @@ async function runAgent1GeminiLiveResearcher({ prompt, geminiClients, needWebSea
     : '';
   const searchPrompt = `${recentCtx ? `Recent conversation:\n${recentCtx}\n\n` : ''}Use live Google Search right now to verify and extract concise, up-to-date, accurate real-time facts (under 140 words) for today to answer: "${cleanText(prompt, 800)}"`;
 
-  const searchModels = ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3-flash-preview'];
   for (const client of clientList) {
-    for (const m of searchModels) {
+    for (const m of GEMINI_TEXT_MODELS) {
       try {
         const config = { temperature: 0.2 };
         if (needWebSearch) {
@@ -1343,7 +1621,13 @@ async function runAgent1GeminiLiveResearcher({ prompt, geminiClients, needWebSea
           config
         });
         const text = cleanText(res?.text || '', 1800);
-        if (text) return text;
+        if (text) {
+          return {
+            brief: text,
+            sources: extractGeminiGroundingSources(res),
+            query: prompt
+          };
+        }
       } catch (e) {
         console.warn(`Agent 1 (${m}) notice:`, e?.message || e);
       }
@@ -1353,16 +1637,16 @@ async function runAgent1GeminiLiveResearcher({ prompt, geminiClients, needWebSea
   if (needWebSearch) {
     return await fetchFreeLiveWebSearchSnippets(prompt, history);
   }
-  return '';
+  return { brief: '', sources: [], query: '' };
 }
 
-// DIRECT GEMINI LIVE GOOGLE SEARCH RESPONDER (Answers directly in Zyro AI's Hinglish voice using verified Google Search results!)
+// DIRECT GEMINI LIVE GOOGLE SEARCH RESPONDER (Answers directly in Zyro AI's Hinglish voice with real source links!)
 async function runDirectGeminiLiveSearchReply({ prompt, geminiClients, contextPrefix, liveAppStateBlock, priorHistory, systemInstruction }) {
   const clientList = Array.isArray(geminiClients) ? geminiClients.filter(Boolean) : [];
   if (!clientList.length) return null;
 
   const priorTurns = normalizeHistoryForGemini(priorHistory);
-  const liveSysInstruction = `${systemInstruction}\n\nLIVE GOOGLE SEARCH MODE (CRITICAL):\n- ALWAYS run Google Search to verify today's latest, real-time facts (current CM/PM/leaders, recent elections, scores, news, prices, dates).\n- Trust the live Google Search results 100% over any old training data.\n- Reply directly in Zyro AI's crisp, friendly Hinglish style (1 to 4 clear sentences). NEVER say "mere paas real-time updates nahi hain" or "aapko galat information mili hai" when search confirms the user.`;
+  const liveSysInstruction = `${systemInstruction}\n\nLIVE GOOGLE SEARCH MODE (CRITICAL):\n- ALWAYS run Google Search to verify today's latest, real-time facts (current CM/PM/leaders, recent elections, movie releases, scores, news, prices, dates).\n- Trust the live Google Search results 100% over any old training data.\n- Reply directly in Zyro AI's crisp, friendly Hinglish style (1 to 4 clear sentences). NEVER say "mere paas real-time updates nahi hain" or "aapko galat information mili hai" when search confirms the user.`;
 
   const contents = [
     ...priorTurns,
@@ -1372,9 +1656,8 @@ async function runDirectGeminiLiveSearchReply({ prompt, geminiClients, contextPr
     }
   ];
 
-  const searchModels = ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3-flash-preview'];
   for (const client of clientList) {
-    for (const m of searchModels) {
+    for (const m of GEMINI_TEXT_MODELS) {
       try {
         const res = await client.models.generateContent({
           model: m,
@@ -1387,9 +1670,14 @@ async function runDirectGeminiLiveSearchReply({ prompt, geminiClients, contextPr
         });
         const text = cleanText(res?.text || '', 12000);
         if (text && text.length >= 4) {
+          const sources = extractGeminiGroundingSources(res);
+          if (sources.length) {
+            setCachedLiveResearch(prompt, text, sources);
+          }
           return {
             text,
             toolActions: [],
+            sources,
             pipeline: 'gemini-live-google-search',
             agentsUsed: [`Gemini Live Google Search (${m})`]
           };
@@ -1529,7 +1817,7 @@ async function enhanceImagePromptWithAI(rawPrompt) {
     for (const client of bundle.clients) {
       try {
         const resp = await client.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model: 'gemini-3.5-flash-lite',
           contents: `${enhancerSystem}\nUser request: "${cleanRaw}" (${preTranslated})`,
           config: { temperature: 0.3 }
         });
@@ -1925,7 +2213,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
 
     // Step V1: Direct Google Gemini Vision (supports AQ. Vertex Express + standard AIza keys)
     if (geminiClients.length) {
-      const visionModels = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.0-flash'];
+      const visionModels = GEMINI_VISION_MODELS;
       const priorTurns = normalizeHistoryForGemini(history ? history.slice(-6) : []);
       const visionContents = [
         ...priorTurns,
@@ -2030,19 +2318,22 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         if (txt) historyMsgs.push({ role, content: txt });
       }
     }
-    let cloudResearchBrief = '';
-    if (shouldUseWebSearch(prompt, history)) {
+    let cloudResearch = { brief: '', sources: [] };
+    const needSearchCloud = shouldUseWebSearch(prompt, history);
+    if (needSearchCloud) {
       try {
-        cloudResearchBrief = await fetchFreeLiveWebSearchSnippets(prompt, history);
+        cloudResearch = await fetchFreeLiveWebSearchSnippets(prompt, history);
       } catch (e) {}
     }
 
-    const sysPrompt = cloudResearchBrief
-      ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT: Trust [LIVE WEB SEARCH DATA] 100% over your old training knowledge. Answer directly using those live facts.\nKeep simple replies short (1–4 crisp sentences).`
-      : `${UPCH_SYSTEM_PROMPT}\nKeep simple replies short (1–4 crisp sentences). NEVER recite stored personal details unless the user asks for them.`;
+    const sysPrompt = cloudResearch.brief
+      ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT: Trust [LIVE WEB & WIKIPEDIA SEARCH DATA] 100% over your old training knowledge. Answer directly using those live facts.\nKeep simple replies short (1–4 crisp sentences).`
+      : (needSearchCloud
+          ? `${UPCH_SYSTEM_PROMPT}\n\nCRITICAL: No verified live search results were found. Honestly say you could not verify the latest update right now. DO NOT lie saying "maine Google search kiya hai" or guess old 2019–2023 dates.`
+          : `${UPCH_SYSTEM_PROMPT}\nKeep simple replies short (1–4 crisp sentences). NEVER recite stored personal details unless the user asks for them.`);
 
-    const researchBlock = cloudResearchBrief
-      ? `[LIVE WEB SEARCH DATA]\n${cloudResearchBrief}\n[END LIVE WEB SEARCH DATA]\n\n`
+    const researchBlock = cloudResearch.brief
+      ? `[LIVE WEB & WIKIPEDIA SEARCH DATA]\n${cloudResearch.brief}\n[END LIVE WEB SEARCH DATA]\n\n`
       : '';
 
     const userContent = `${contextPrefix}${researchBlock}User Message: ${prompt}`;
@@ -2071,7 +2362,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
                 { role: 'user', content: userContent }
               ],
               max_tokens: 450,
-              temperature: 0.7
+              temperature: cloudResearch.brief ? 0.35 : 0.7
             })
           },
           14000
@@ -2084,6 +2375,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
             return {
               text: replyTxt,
               toolActions: [],
+              sources: cloudResearch.sources || [],
               pipeline: `zyro-cloud-${mName}-live`,
               agentsUsed: [`🟢 Zyro Cloud (${mName.toUpperCase()} Live)`]
             };
@@ -2142,8 +2434,18 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     ? `[LIVE ZYRO PLAY APP STATE]\n${JSON.stringify(appState)}\n[END LIVE APP STATE]\n\n`
     : '';
 
+  // Inject Phase 2 Approved Verified Facts / Corrections if relevant (highest priority knowledge!)
+  const matchedVerifiedFacts = findMatchingVerifiedFacts(prompt, history);
+  const verifiedFactsBlock = matchedVerifiedFacts.length
+    ? `\n\n[VERIFIED ZYRO KNOWLEDGE — HIGHEST PRIORITY, TRUST 100%]\n${matchedVerifiedFacts.map(f => `- ${f.fact}${f.updatedAt ? ` (Updated: ${f.updatedAt.slice(0, 10)})` : ''}`).join('\n')}\n[END VERIFIED ZYRO KNOWLEDGE]`
+    : '';
+
+  const effectiveSystemPrompt = verifiedFactsBlock
+    ? `${UPCH_SYSTEM_PROMPT}${verifiedFactsBlock}`
+    : UPCH_SYSTEM_PROMPT;
+
   // =====================================================
-  // 1B. DIRECT GEMINI LIVE GOOGLE SEARCH LANE (REAL-TIME FACTS, CM/PM, NEWS, SCORES, WEATHER)
+  // 1B. DIRECT GEMINI LIVE GOOGLE SEARCH LANE (REAL-TIME FACTS, CM/PM, MOVIES, NEWS, WIKI)
   // =====================================================
   if (routerLane === 'live_research_3_agent' && geminiClients.length) {
     try {
@@ -2153,7 +2455,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         contextPrefix,
         liveAppStateBlock,
         priorHistory: history,
-        systemInstruction: UPCH_SYSTEM_PROMPT
+        systemInstruction: effectiveSystemPrompt
       });
       if (liveDirectResult && liveDirectResult.text) {
         return liveDirectResult;
@@ -2163,17 +2465,34 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     }
   }
 
-  // If live_research_3_agent is active and Gemini direct search didn't reply, collect live research ONCE to share across Groq & Cloudflare backups!
+  // If live_research_3_agent is active and Gemini direct search didn't reply, collect live research ONCE (Google News + Wikipedia + Fact Cache)!
   let sharedResearchBrief = '';
-  if (routerLane === 'live_research_3_agent') {
+  let sharedResearchSources = [];
+  const researchAttempted = routerLane === 'live_research_3_agent';
+  if (researchAttempted) {
     try {
-      sharedResearchBrief = await runAgent1GeminiLiveResearcher({
+      const resObj = await runAgent1GeminiLiveResearcher({
         prompt,
         geminiClients,
         needWebSearch: true,
         history
       });
+      if (typeof resObj === 'string') {
+        sharedResearchBrief = resObj;
+      } else if (resObj && typeof resObj === 'object') {
+        sharedResearchBrief = resObj.brief || '';
+        sharedResearchSources = Array.isArray(resObj.sources) ? resObj.sources : [];
+      }
     } catch (resErr) {}
+  }
+
+  // Also include verified fact source if matched
+  if (matchedVerifiedFacts.length && !sharedResearchSources.length) {
+    for (const f of matchedVerifiedFacts) {
+      if (f.sourceUrl && /^https?:\/\//i.test(f.sourceUrl)) {
+        sharedResearchSources.push({ title: f.topic || 'Verified Note', url: f.sourceUrl, site: normalizeSourceSite(f.sourceUrl, 'Zyro Knowledge'), kind: 'wiki' });
+      }
+    }
   }
 
   // =====================================================
@@ -2183,8 +2502,8 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     try {
       if (routerLane === 'fast_chat' || routerLane === 'app_intelligence') {
         const activeSys = routerLane === 'app_intelligence'
-          ? `${UPCH_SYSTEM_PROMPT}\n\n[ZYRO PLAY APP KNOWLEDGE BASE]\n${JSON.stringify(ZYRO_APP_KNOWLEDGE)}`
-          : UPCH_SYSTEM_PROMPT;
+          ? `${effectiveSystemPrompt}\n\n[ZYRO PLAY APP KNOWLEDGE BASE]\n${JSON.stringify(ZYRO_APP_KNOWLEDGE)}`
+          : effectiveSystemPrompt;
         const fastReply = await runAgent2GroqDeepThinker({
           prompt,
           researchBrief: '',
@@ -2197,6 +2516,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
           return {
             text: fastReply,
             toolActions: [],
+            sources: [],
             pipeline: 'fast-lane-groq-70b',
             agentsUsed: ['Groq Llama-3.3-70B (Fast Lane)']
           };
@@ -2205,12 +2525,14 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
 
       const agentsUsed = [];
       if (sharedResearchBrief) {
-        agentsUsed.push(geminiClients.length ? 'Agent 1: Gemini Live Search' : 'Agent 1: Live Web Search');
+        agentsUsed.push('Agent 1: Live Web & Wiki Search');
       }
 
       const activeSysPrompt = sharedResearchBrief
-        ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT LIVE FACT RULES:\n- Today's date is ${new Date().toISOString().slice(0, 10)}.\n- Trust [AGENT 1 LIVE GOOGLE SEARCH DATA] 100% over your old training knowledge and prior chat turns.\n- If the live headlines confirm the user's correction (e.g. a new CM/PM/news in 2026), immediately agree and answer directly in friendly Hinglish.\n- NEVER say "mujhe lagta hai aapko galat information mili hai" or "aap galat ho" when live news supports the user.`
-        : UPCH_SYSTEM_PROMPT;
+        ? `${effectiveSystemPrompt}\n\nIMPORTANT LIVE FACT RULES:\n- Today's date is ${new Date().toISOString().slice(0, 10)}.\n- Trust [AGENT 1 LIVE GOOGLE SEARCH DATA] 100% over your old training knowledge and prior chat turns.\n- If the live headlines/Wikipedia confirm the user's correction (e.g. a new CM/PM/movie in 2026), immediately agree and answer directly in friendly Hinglish.\n- NEVER say "mujhe lagta hai aapko galat information mili hai" or "aap galat ho" when live news supports the user.`
+        : (researchAttempted
+            ? `${effectiveSystemPrompt}\n\nCRITICAL: Live search returned NO verified results. Honestly say you could not verify the latest update right now. DO NOT lie saying "maine Google search kiya hai" or guess old 2019–2023 dates!`
+            : effectiveSystemPrompt);
 
       const draftReply = await runAgent2GroqDeepThinker({
         prompt,
@@ -2233,6 +2555,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         return {
           text: finalReply,
           toolActions: [],
+          sources: sharedResearchSources,
           pipeline: routerLane === 'live_research_3_agent' ? '3-agent-loop' : '2-agent-coding-loop',
           agentsUsed
         };
@@ -2241,16 +2564,20 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   }
 
   // =====================================================
-  // 2B. CLOUDFLARE WORKERS AI CHAT ENGINE (Llama-3.3-70B / Llama-3.1-8B + Shared Live Web Search)
+  // 2B. CLOUDFLARE WORKERS AI CHAT ENGINE (Llama-3.3-70B / Llama-3.1-8B + Shared Live Web & Wiki Search)
   // =====================================================
   if (cfCreds.configured) {
     try {
       const cfSysPrompt = sharedResearchBrief
-        ? `${UPCH_SYSTEM_PROMPT}\n\nIMPORTANT LIVE FACT RULES:\n- Today's date is ${new Date().toISOString().slice(0, 10)}.\n- Trust [LIVE WEB SEARCH DATA] 100% over your old training knowledge and prior chat turns.\n- If the live headlines confirm the user's correction (e.g. a new CM/PM/news in 2026), immediately agree and answer clearly in friendly Hinglish (1–4 crisp sentences).\n- NEVER say "mujhe lagta hai aapko galat information mili hai", "aap galat ho", or "abhi ke bare me pata nahi" when the headlines below clearly state the current fact.`
-        : UPCH_SYSTEM_PROMPT;
+        ? `${effectiveSystemPrompt}\n\nIMPORTANT LIVE FACT RULES:\n- Today's date is ${new Date().toISOString().slice(0, 10)}.\n- Trust [LIVE WEB & WIKIPEDIA SEARCH DATA] 100% over your old training knowledge and prior chat turns.\n- If the live headlines/Wikipedia confirm the user's correction (e.g. a new CM/PM/movie in 2026), immediately agree and answer clearly in friendly Hinglish (1–4 crisp sentences).\n- NEVER say "mujhe lagta hai aapko galat information mili hai", "aap galat ho", or "abhi ke bare me pata nahi" when the sources below clearly state the fact.`
+        : (researchAttempted
+            ? `${effectiveSystemPrompt}\n\nCRITICAL: No verified live search results were returned. Be honest and say in 1–2 short Hinglish sentences that you could not find a confirmed latest update right now. NEVER claim "maine Google search kiya hai" and NEVER guess old 2019–2023 dates!`
+            : effectiveSystemPrompt);
       const cfChatReply = await callCloudflareWorkersAIChat({
         prompt,
         researchBrief: sharedResearchBrief,
+        researchAttempted,
+        sources: sharedResearchSources,
         contextPrefix,
         liveAppStateBlock,
         priorHistory: history,
@@ -2289,10 +2616,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     }
   ];
 
-  const modelsToTry = [
-    'gemini-2.5-flash',
-    'gemini-3-flash-preview'
-  ];
+  const modelsToTry = GEMINI_TEXT_MODELS;
 
   let lastError = null;
   const useSearch = shouldUseWebSearch(prompt, history);
@@ -2406,7 +2730,7 @@ Rules:
 2. Do NOT include temporary greetings or generic chitchat.
 3. Return ONLY a valid JSON array of short strings (maximum 20 facts). Example: ["User name is Mayank", "Lives in Kanpur", "Goal: Become a trillionaire in 4 years"]`;
 
-  const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'];
+  const models = GEMINI_TEXT_MODELS;
   for (const client of bundle.clients) {
     for (const model of models) {
       try {
@@ -2606,7 +2930,7 @@ Rules:
 - If the user asks to read/summarize their Google Drive or Google Docs file, set action = "drive_read".
 - Return ONLY raw JSON.`;
 
-      const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite'];
+      const models = GEMINI_TEXT_MODELS;
       for (const client of bundle.clients) {
         for (const model of models) {
           try {
@@ -2739,6 +3063,7 @@ async function handleZyroAIChatRequest(req, res) {
       text = 'Haan bhai, bilkul! Mere paas built-in AI photo generator, photo vision aur live Google search sab hai — bas batao kaisi photo banwani hai ya kya help chahiye! ✨';
     }
     const toolActions = Array.isArray(aiRes?.toolActions) ? aiRes.toolActions : [];
+    const sources = Array.isArray(aiRes?.sources) ? aiRes.sources : [];
     const pipeline = aiRes?.pipeline || 'gemini';
     const agentsUsed = Array.isArray(aiRes?.agentsUsed) ? aiRes.agentsUsed : [];
 
@@ -2750,6 +3075,7 @@ async function handleZyroAIChatRequest(req, res) {
         role: 'model',
         text,
         toolActions,
+        sources,
         pipeline,
         agentsUsed,
         has_attachment: false,
@@ -2763,6 +3089,7 @@ async function handleZyroAIChatRequest(req, res) {
       success: true,
       text,
       toolActions,
+      sources,
       pipeline,
       agentsUsed,
       chat_id: chatId || null,
@@ -2870,7 +3197,7 @@ app.post('/api/ai/transcribe', async (req, res) => {
       for (const client of bundle.clients) {
         try {
           const gRes = await client.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-3.5-flash-lite',
             contents: [
               {
                 role: 'user',
@@ -2880,14 +3207,14 @@ app.post('/api/ai/transcribe', async (req, res) => {
                 ]
               }
             ],
-            config: { temperature: 0.1, thinkingConfig: { thinkingBudget: 0 } }
+            config: { temperature: 0.1 }
           });
           const gText = cleanText(gRes?.text || '', 2000);
           if (gText) {
             return res.json({
               success: true,
               text: gText,
-              provider: 'gemini-2.5-flash-audio'
+              provider: 'gemini-3.5-flash-lite-audio'
             });
           }
         } catch (gErr) {}
@@ -3005,7 +3332,7 @@ async function handleMultiAgentImageRequest(req, res) {
   if (geminiKey) {
     try {
       const bundle = await createGeminiClientBundle(geminiKey);
-      const geminiImgModels = ['gemini-2.5-flash-image', 'gemini-3.1-flash-lite-image'];
+      const geminiImgModels = ['gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image'];
       for (const client of bundle.clients) {
         for (const imgModel of geminiImgModels) {
           try {
@@ -3482,43 +3809,134 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Secret-safe Gemini Live Search diagnostic endpoint (never exposes any API key)
+// Secret-safe Gemini & Groq Live diagnostic endpoint (never exposes any API key)
 app.get('/api/ai/gemini-diag', async (req, res) => {
   const validKey = getValidGeminiApiKey();
-  if (!validKey) {
-    return res.json({ ok: false, keyStatus: 'missing_or_invalid', results: [] });
-  }
   const redact = (msg) => String(msg || '')
     .replace(/AQ\.[A-Za-z0-9._-]+/g, '[REDACTED_KEY]')
     .replace(/AIza[A-Za-z0-9_-]+/g, '[REDACTED_KEY]')
+    .replace(/gsk_[A-Za-z0-9_-]+/g, '[REDACTED_KEY]')
     .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
     .slice(0, 220);
 
-  const bundle = await createGeminiClientBundle(validKey);
-  const testModels = ['gemini-2.5-flash', 'gemini-4-hydrogen'];
   const results = [];
-
-  for (let i = 0; i < bundle.clients.length; i++) {
-    const client = bundle.clients[i];
-    const mode = (bundle.isAQKey && i === 0) ? 'vertex_express' : 'standard_ai_studio';
-    for (const model of testModels) {
-      try {
-        const resp = await client.models.generateContent({
-          model,
-          contents: 'Reply with OK',
-          config: { tools: [{ googleSearch: {} }] }
-        });
-        results.push({ mode, model, searchTool: true, ok: Boolean(resp?.text), sample: cleanText(resp?.text || '', 40) });
-      } catch (e) {
-        results.push({ mode, model, searchTool: true, ok: false, error: redact(e?.message || e) });
+  if (validKey) {
+    const bundle = await createGeminiClientBundle(validKey);
+    const testModels = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-2.5-flash'];
+    for (let i = 0; i < bundle.clients.length; i++) {
+      const client = bundle.clients[i];
+      const mode = (i === 0) ? 'standard_ai_studio' : 'vertex_express';
+      for (const model of testModels) {
+        try {
+          const resp = await client.models.generateContent({
+            model,
+            contents: 'Reply with OK',
+            config: { tools: [{ googleSearch: {} }] }
+          });
+          results.push({ mode, model, searchTool: true, ok: Boolean(resp?.text), sample: cleanText(resp?.text || '', 40) });
+        } catch (e) {
+          results.push({ mode, model, searchTool: true, ok: false, error: redact(e?.message || e) });
+        }
       }
     }
   }
 
+  // Also diagnose Groq LPU without leaking key
+  let groqDiag = { configured: Boolean(getCleanGroqApiKey()), ok: false };
+  if (groqDiag.configured) {
+    try {
+      const gOut = await callGroqChatCompletion({ model: 'llama-3.3-70b-versatile', userPrompt: 'Reply OK', maxTokens: 5, timeoutMs: 3500 });
+      groqDiag = { configured: true, ok: Boolean(gOut), sample: cleanText(gOut || '', 30) };
+    } catch (ge) {
+      groqDiag = { configured: true, ok: false, error: redact(ge?.message || ge) };
+    }
+  }
+
   return res.json({
-    keyType: bundle.isAQKey ? 'vertex_express_aq' : 'ai_studio_aiza',
-    results
+    keyType: validKey ? (validKey.startsWith('AQ.') ? 'ai_studio_aq' : 'ai_studio_aiza') : 'missing',
+    results,
+    groq: groqDiag,
+    factCacheCount: Object.keys(zyroBrainStore.factCache || {}).length,
+    verifiedFactsCount: (zyroBrainStore.verifiedFacts || []).length,
+    feedbackCount: (zyroBrainStore.feedbackLog || []).length
   });
+});
+
+// Phase 2: User Feedback (Thumbs Up / Down + Correction Learning Loop)
+app.post('/api/ai/feedback', (req, res) => {
+  const body = req.body || {};
+  const rating = body.rating === 'like' ? 'like' : 'dislike';
+  const prompt = cleanText(body.prompt || '', 1200);
+  const reply = cleanText(body.reply || '', 2000);
+  const correction = cleanText(body.correction || '', 1000);
+  const sources = Array.isArray(body.sources) ? body.sources.slice(0, 6) : [];
+  const entry = {
+    id: 'fb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    rating,
+    prompt,
+    reply,
+    correction: correction || null,
+    sources,
+    createdAt: new Date().toISOString()
+  };
+  zyroBrainStore.feedbackLog.push(entry);
+  if (correction && prompt) {
+    const kws = normalizeCacheKey(prompt).split(/\s+/).filter(w => w.length >= 3).slice(0, 6);
+    zyroBrainStore.verifiedFacts.push({
+      id: 'fact_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      topic: cleanText(prompt, 100),
+      fact: correction,
+      keywords: kws,
+      sourceUrl: '',
+      updatedAt: new Date().toISOString(),
+      origin: 'user_correction'
+    });
+  }
+  saveZyroBrainStore();
+  return res.json({ success: true, saved: entry });
+});
+
+// Phase 2: Verified Facts & Learning Knowledge Bank API
+app.get('/api/ai/facts', (req, res) => {
+  return res.json({
+    success: true,
+    verifiedFacts: zyroBrainStore.verifiedFacts || [],
+    factCacheCount: Object.keys(zyroBrainStore.factCache || {}).length,
+    recentFeedback: (zyroBrainStore.feedbackLog || []).slice(-30).reverse()
+  });
+});
+
+app.post('/api/ai/facts', (req, res) => {
+  const body = req.body || {};
+  const fact = cleanText(body.fact || '', 1200);
+  const topic = cleanText(body.topic || fact.slice(0, 80), 120);
+  const sourceUrl = cleanText(body.sourceUrl || '', 500);
+  const keywords = Array.isArray(body.keywords) && body.keywords.length
+    ? body.keywords.map(k => cleanText(String(k || ''), 40).toLowerCase()).filter(Boolean)
+    : normalizeCacheKey(topic + ' ' + fact).split(/\s+/).filter(w => w.length >= 3).slice(0, 8);
+  if (!fact) {
+    return res.status(400).json({ success: false, error: 'fact text is required' });
+  }
+  const entry = {
+    id: 'fact_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    topic,
+    fact,
+    keywords,
+    sourceUrl: /^https?:\/\//i.test(sourceUrl) ? sourceUrl : '',
+    updatedAt: new Date().toISOString(),
+    origin: 'admin_verified'
+  };
+  zyroBrainStore.verifiedFacts.push(entry);
+  saveZyroBrainStore();
+  return res.json({ success: true, fact: entry });
+});
+
+app.delete('/api/ai/facts/:id', (req, res) => {
+  const id = cleanText(req.params.id || '', 80);
+  const before = zyroBrainStore.verifiedFacts.length;
+  zyroBrainStore.verifiedFacts = zyroBrainStore.verifiedFacts.filter(f => f.id !== id);
+  saveZyroBrainStore();
+  return res.json({ success: true, removed: before - zyroBrainStore.verifiedFacts.length });
 });
 
 // =====================================================

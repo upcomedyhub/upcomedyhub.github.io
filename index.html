@@ -1494,6 +1494,45 @@ body.on-zyroai main.container{
   color:#f87171;
   background:rgba(239,68,68,0.16);
 }
+.zai-sources-row{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:10px;
+}
+.zai-source-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  max-width:210px;
+  padding:4px 10px;
+  border-radius:999px;
+  background:rgba(56,189,248,0.10);
+  border:1px solid rgba(56,189,248,0.28);
+  color:#bae6fd;
+  font-size:11px;
+  font-weight:600;
+  text-decoration:none;
+  line-height:1.2;
+  transition:background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.zai-source-chip:hover{
+  background:rgba(56,189,248,0.20);
+  border-color:rgba(56,189,248,0.55);
+  color:#ffffff;
+  transform:translateY(-1px);
+}
+.zai-source-chip svg{
+  width:12px;
+  height:12px;
+  flex-shrink:0;
+  opacity:0.9;
+}
+.zai-source-chip span{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
 .zai-more-wrap{
   position:relative;
   display:inline-flex;
@@ -23752,10 +23791,11 @@ async function callGeminiText(text, explicitChatId, returnFullPayload = false){
     });
     if (srvData && srvData.success && srvData.text && srvData.mode !== "offline") {
       const toolActions = Array.isArray(srvData.toolActions) ? srvData.toolActions : [];
-      const pipeline = srvData.pipeline || srvData.mode || "gemini-2.5-flash";
+      const sources = Array.isArray(srvData.sources) ? srvData.sources : [];
+      const pipeline = srvData.pipeline || srvData.mode || "gemini-3.5-flash-lite";
       const agentsUsed = Array.isArray(srvData.agentsUsed) ? srvData.agentsUsed : [];
       recordZyroModelUsage(agentsUsed[0] || pipeline, performance.now() - t0);
-      return returnFullPayload ? { text: srvData.text, toolActions, pipeline, agentsUsed } : srvData.text;
+      return returnFullPayload ? { text: srvData.text, toolActions, sources, pipeline, agentsUsed } : srvData.text;
     }
   } catch(e) {
     console.warn("Backend AI request notice:", e);
@@ -24241,22 +24281,44 @@ function rateZyroAIResponse(btn, type, msgId){
   const dislikeBtn = wrap ? wrap.querySelector(".zai-dislike-btn") : null;
 
   const h = loadAIHistory();
-  const item = h.find(m => m.message_id === msgId);
+  const itemIdx = h.findIndex(m => m.message_id === msgId);
+  const item = itemIdx >= 0 ? h[itemIdx] : null;
+  const prevUserMsg = (itemIdx > 0) ? [...h.slice(0, itemIdx)].reverse().find(m => m.role === "user") : null;
 
+  let finalRating = null;
   if (type === "like") {
     const isNowLiked = !btn.classList.contains("liked");
     if (likeBtn) likeBtn.classList.toggle("liked", isNowLiked);
     if (dislikeBtn) dislikeBtn.classList.remove("disliked");
-    if (item) item.reaction = isNowLiked ? "like" : null;
+    finalRating = isNowLiked ? "like" : null;
+    if (item) item.reaction = finalRating;
     if (isNowLiked) showToast("👍 Thanks for the feedback!");
   } else {
     const isNowDisliked = !btn.classList.contains("disliked");
     if (dislikeBtn) dislikeBtn.classList.toggle("disliked", isNowDisliked);
     if (likeBtn) likeBtn.classList.remove("liked");
-    if (item) item.reaction = isNowDisliked ? "dislike" : null;
+    finalRating = isNowDisliked ? "dislike" : null;
+    if (item) item.reaction = finalRating;
     if (isNowDisliked) showToast("👎 Feedback noted, we'll improve!");
   }
   saveAIHistory(h);
+
+  // Send feedback silently to Phase 2 backend learning store
+  if (finalRating && item) {
+    try {
+      const fbUrl = typeof getApiUrl === "function" ? getApiUrl("/api/ai/feedback") : "/api/ai/feedback";
+      fetch(fbUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rating: finalRating,
+          prompt: prevUserMsg ? (prevUserMsg.text || "") : "",
+          reply: item.text || "",
+          sources: Array.isArray(item.sources) ? item.sources : []
+        })
+      }).catch(() => {});
+    } catch (e) {}
+  }
 }
 window.rateZyroAIResponse = rateZyroAIResponse;
 
@@ -24349,6 +24411,27 @@ function renderAIHistory(){
         '</div>';
       }
 
+      // Render Verified Web / News / Wikipedia Source Citations (DeepSeek / ChatGPT / Google AI style)
+      let sourcesHtml = "";
+      if (Array.isArray(m.sources) && m.sources.length) {
+        const safeChips = m.sources.map(src => {
+          if (!src || typeof src.url !== "string" || !/^https?:\/\//i.test(src.url)) return "";
+          const label = src.site || "Web";
+          const iconSvg = src.kind === "wiki"
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'
+            : (src.kind === "news"
+                ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M10 6h8"/><path d="M10 10h8"/><path d="M10 14h4"/></svg>'
+                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>');
+          return '<a class="zai-source-chip" href="' + escapeAttr(src.url) + '" target="_blank" rel="noopener noreferrer" title="' + escapeAttr(src.title || label) + '">' +
+            iconSvg +
+            '<span>' + escapeHtml(label) + '</span>' +
+          '</a>';
+        }).filter(Boolean);
+        if (safeChips.length) {
+          sourcesHtml = '<div class="zai-sources-row" aria-label="Sources">' + safeChips.join("") + '</div>';
+        }
+      }
+
       const likedClass = m.reaction === "like" ? " liked" : "";
       const dislikedClass = m.reaction === "dislike" ? " disliked" : "";
 
@@ -24391,7 +24474,7 @@ function renderAIHistory(){
       ) : '';
       return '<div class="zai-msg-ai">' +
         '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
-        '<div class="zai-ai-body">' + aiInner + toolChipsHtml + actions + '</div>' +
+        '<div class="zai-ai-body">' + aiInner + sourcesHtml + toolChipsHtml + actions + '</div>' +
       '</div>';
     }
   }).join("") + '</div>';
@@ -24468,7 +24551,7 @@ function speakAIText(btn) {
 }
 window.speakAIText = speakAIText;
 
-async function pushAIHistory(role, text, image, toolActions, agentsUsed){
+async function pushAIHistory(role, text, image, toolActions, agentsUsed, sources){
   const normalizedRole = (role === "user") ? "user" : "model";
   const activeChatId = await ensureActiveZyroChat(text || "Photo Swag 📸");
   const h = loadZyroChatMessages(activeChatId);
@@ -24482,6 +24565,7 @@ async function pushAIHistory(role, text, image, toolActions, agentsUsed){
     text: text || "",
     toolActions: Array.isArray(toolActions) ? toolActions : [],
     agentsUsed: Array.isArray(agentsUsed) ? agentsUsed : [],
+    sources: Array.isArray(sources) ? sources : [],
     has_attachment: Boolean(image),
     attachment_url: image || null,
     image: image || "",
@@ -25720,6 +25804,7 @@ async function sendZyroAIMessage(){
     const replyText = typeof aiPayload === "string" ? aiPayload : (aiPayload?.text || "");
     const toolActions = (aiPayload && Array.isArray(aiPayload.toolActions)) ? aiPayload.toolActions : [];
     const agentsUsed = (aiPayload && Array.isArray(aiPayload.agentsUsed)) ? aiPayload.agentsUsed : [];
+    const sources = (aiPayload && Array.isArray(aiPayload.sources)) ? aiPayload.sources : [];
 
     // Execute permitted immediate settings tools (theme, notifications, or explicit open commands)
     for (const act of toolActions) {
@@ -25732,7 +25817,7 @@ async function sendZyroAIMessage(){
     }
 
     document.getElementById(typingId)?.remove();
-    await pushAIHistory("model", replyText, "", toolActions, agentsUsed);
+    await pushAIHistory("model", replyText, "", toolActions, agentsUsed, sources);
   }catch(err){
     console.warn("AI reply error:", err);
     document.getElementById(typingId)?.remove();

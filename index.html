@@ -22837,6 +22837,14 @@ function syncZyroDataFromUserDoc(userDocData){
         }
       }
     }
+    // 4. Restore Firestore-synced Zyro Coins (tokens) & Daily AI Usage (IST reset)
+    if (typeof userDocData.zyroCoins === "number" && Number.isFinite(userDocData.zyroCoins) && userDocData.zyroCoins >= 0) {
+      localStorage.setItem("upch_zyro_coins", String(Math.floor(userDocData.zyroCoins)));
+      if (typeof syncCoinsUI === "function") syncCoinsUI();
+    }
+    if (userDocData.zyroAiUsage && typeof userDocData.zyroAiUsage === "object" && typeof window.mergeCloudZyroUsage === "function") {
+      window.mergeCloudZyroUsage(userDocData.zyroAiUsage);
+    }
     migrateLegacyZyroHistoryIfNeeded();
     renderZyroAISidebar();
     updateZyroMemoryBadgeUI();
@@ -23547,6 +23555,16 @@ const ZyroAppTools = {
         }
       }
 
+      if (toolName === "unlock_paid_image") {
+        if (!fromUserClick) return false;
+        const rawPrompt = String(args.prompt || "").trim();
+        if (typeof window.unlockAndGeneratePaidImage === "function") {
+          window.unlockAndGeneratePaidImage(rawPrompt);
+          return true;
+        }
+        return false;
+      }
+
       if (toolName === "request_sensitive_action") {
         if (!fromUserClick) {
           // Never auto-run sensitive actions without explicit user click
@@ -24162,57 +24180,257 @@ async function generateImage(prompt, returnFullMeta = false){
   throw new Error("Image providers busy");
 }
 
-// ---------- DAILY PHOTO QUOTA (2 free per day) ----------
-function getTodayDateStr(){ return new Date().toISOString().slice(0, 10); }
+// ---------- DAILY AI LIMITS (ChatGPT-Style Hidden Counters + Firestore Sync + 500-Token Extra Image) ----------
+const ZYRO_DAILY_FREE_IMAGES = 4;
+const ZYRO_EXTRA_IMAGE_TOKEN_COST = 500;
+const ZYRO_DAILY_CHAT_LIMIT = 120;
+const ZYRO_CHAT_BURST_LIMIT = 12; // max messages per 60 seconds (anti-spam)
+window.__zyroChatBurstTimestamps = window.__zyroChatBurstTimestamps || [];
+window.__zyroPaidImageBusy = false;
 
-function updateQuotaBadge(remaining){
+function getTodayDateStr(){
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date());
+  } catch (e) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+// Keep remaining image counter HIDDEN (ChatGPT-style clean UI)
+function updateQuotaBadge(){
   const badge = document.getElementById("aiQuotaText");
-  if(badge) badge.textContent = remaining + " Left Today";
+  if(badge){ badge.textContent = ""; badge.style.display = "none"; }
   const zaiBadge = document.getElementById("zaiQuotaPill");
-  if(zaiBadge) zaiBadge.textContent = remaining + " Images Left";
-}
-function localQuotaGet(userId){
-  try{
-    const raw = JSON.parse(localStorage.getItem("upch_ai_quota") || "{}");
-    if(raw.date !== getTodayDateStr()) return 0;
-    return raw[userId] || 0;
-  }catch(e){ return 0; }
-}
-function localQuotaSet(userId, count){
-  try{
-    const today = getTodayDateStr();
-    let raw = {};
-    try{ raw = JSON.parse(localStorage.getItem("upch_ai_quota") || "{}"); }catch(e){}
-    if(raw.date !== today){ raw = { date: today }; }
-    raw[userId] = count;
-    localStorage.setItem("upch_ai_quota", JSON.stringify(raw));
-  }catch(e){}
-}
-async function getPhotoCount(userId){
-  if(!userId) return 0;
-  const today = getTodayDateStr();
-  try{
-    const snap = await db.collection("aiUsage").doc(userId).collection("dates").doc(today).get();
-    return snap.exists ? (snap.data().photoCount || 0) : 0;
-  }catch(e){ return localQuotaGet(userId); }
-}
-async function incrementPhotoCount(userId){
-  if(!userId) return 1;
-  const today = getTodayDateStr();
-  const ref = db.collection("aiUsage").doc(userId).collection("dates").doc(today);
-  const cur = await getPhotoCount(userId);
-  const n = cur + 1;
-  try{
-    await ref.set({ photoCount: n, lastUpdated: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-  }catch(e){ localQuotaSet(userId, n); }
-  updateQuotaBadge(Math.max(0, 2 - n));
-  return n;
+  if(zaiBadge){ zaiBadge.textContent = ""; zaiBadge.style.display = "none"; }
 }
 async function refreshQuotaBadge(){
-  const activeUid = currentUser ? currentUser.uid : "guest_user";
-  const c = await getPhotoCount(activeUid);
-  updateQuotaBadge(Math.max(0, 2 - c));
+  updateQuotaBadge();
 }
+
+function getLocalZyroUsageKey(userId){
+  return "upch_zyro_ai_usage_" + (userId || "guest_user");
+}
+function normalizeUsageObj(obj){
+  const today = getTodayDateStr();
+  const safe = (obj && typeof obj === "object") ? obj : {};
+  if (safe.dateIST !== today) {
+    return { dateIST: today, imageCount: 0, chatCount: 0 };
+  }
+  return {
+    dateIST: today,
+    imageCount: Math.max(0, Math.floor(Number(safe.imageCount) || 0)),
+    chatCount: Math.max(0, Math.floor(Number(safe.chatCount) || 0))
+  };
+}
+function getLocalZyroUsage(userId){
+  try {
+    const raw = JSON.parse(localStorage.getItem(getLocalZyroUsageKey(userId)) || "{}");
+    return normalizeUsageObj(raw);
+  } catch (e) {
+    return normalizeUsageObj(null);
+  }
+}
+function setLocalZyroUsage(userId, usage){
+  try {
+    localStorage.setItem(getLocalZyroUsageKey(userId), JSON.stringify(normalizeUsageObj(usage)));
+  } catch (e) {}
+}
+window.mergeCloudZyroUsage = function(cloudUsage){
+  const uid = (currentUser && currentUser.uid) ? currentUser.uid : "guest_user";
+  const local = getLocalZyroUsage(uid);
+  const cloud = normalizeUsageObj(cloudUsage);
+  const merged = {
+    dateIST: getTodayDateStr(),
+    imageCount: Math.max(local.imageCount, cloud.imageCount),
+    chatCount: Math.max(local.chatCount, cloud.chatCount)
+  };
+  setLocalZyroUsage(uid, merged);
+  return merged;
+};
+
+async function fetchZyroUsage(userId){
+  const uid = userId || ((currentUser && currentUser.uid) ? currentUser.uid : "guest_user");
+  const local = getLocalZyroUsage(uid);
+  if (currentUser && currentUser.uid && typeof db !== "undefined" && db) {
+    try {
+      const snap = await db.collection("users").doc(currentUser.uid).get();
+      if (snap.exists) {
+        const ud = snap.data() || {};
+        if (typeof ud.zyroCoins === "number" && Number.isFinite(ud.zyroCoins) && ud.zyroCoins >= 0) {
+          localStorage.setItem("upch_zyro_coins", String(Math.floor(ud.zyroCoins)));
+          if (typeof syncCoinsUI === "function") syncCoinsUI();
+        }
+        const merged = window.mergeCloudZyroUsage(ud.zyroAiUsage);
+        return merged;
+      }
+    } catch (e) {}
+  }
+  return local;
+}
+
+async function saveZyroUsage(userId, nextUsage){
+  const uid = userId || ((currentUser && currentUser.uid) ? currentUser.uid : "guest_user");
+  const clean = normalizeUsageObj(nextUsage);
+  setLocalZyroUsage(uid, clean);
+  if (currentUser && currentUser.uid && typeof db !== "undefined" && db) {
+    try {
+      await db.collection("users").doc(currentUser.uid).set({
+        zyroAiUsage: {
+          dateIST: clean.dateIST,
+          imageCount: clean.imageCount,
+          chatCount: clean.chatCount,
+          lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+        }
+      }, { merge: true });
+    } catch (e) {}
+  }
+  return clean;
+}
+
+async function getPhotoCount(userId){
+  const u = await fetchZyroUsage(userId);
+  return u.imageCount;
+}
+async function incrementPhotoCount(userId){
+  const u = await fetchZyroUsage(userId);
+  const next = { ...u, imageCount: u.imageCount + 1 };
+  await saveZyroUsage(userId, next);
+  updateQuotaBadge();
+  return next.imageCount;
+}
+
+function checkChatBurstLimit(){
+  const now = Date.now();
+  const windowMs = 60 * 1000;
+  window.__zyroChatBurstTimestamps = (window.__zyroChatBurstTimestamps || []).filter(ts => (now - ts) < windowMs);
+  if (window.__zyroChatBurstTimestamps.length >= ZYRO_CHAT_BURST_LIMIT) {
+    return false;
+  }
+  window.__zyroChatBurstTimestamps.push(now);
+  return true;
+}
+
+async function incrementDailyChatCount(userId){
+  const u = await fetchZyroUsage(userId);
+  const next = { ...u, chatCount: u.chatCount + 1 };
+  await saveZyroUsage(userId, next);
+  return next.chatCount;
+}
+
+async function adjustZyroCoinsAtomic(delta){
+  const localCurrent = (typeof getZyroCoins === "function") ? getZyroCoins() : 250;
+  if (delta < 0 && localCurrent < Math.abs(delta)) {
+    return { ok: false, balance: localCurrent };
+  }
+  if (currentUser && currentUser.uid && typeof db !== "undefined" && db && typeof db.runTransaction === "function") {
+    const userRef = db.collection("users").doc(currentUser.uid);
+    try {
+      const finalBal = await db.runTransaction(async (tx) => {
+        const docSnap = await tx.get(userRef);
+        const data = docSnap.exists ? (docSnap.data() || {}) : {};
+        const cur = (typeof data.zyroCoins === "number" && Number.isFinite(data.zyroCoins)) ? Math.floor(data.zyroCoins) : localCurrent;
+        const next = cur + delta;
+        if (next < 0) {
+          throw new Error("INSUFFICIENT_TOKENS");
+        }
+        const updatePayload = {
+          zyroCoins: next,
+          zyroCoinsUpdatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        if (delta < 0) {
+          updatePayload.zyroPaidImagesTotal = firebase.firestore.FieldValue.increment(1);
+        } else if (delta > 0) {
+          // Refund case doesn't decrement lifetime stats if refund flag handled separately
+        }
+        tx.set(userRef, updatePayload, { merge: true });
+        return next;
+      });
+      localStorage.setItem("upch_zyro_coins", String(finalBal));
+      if (typeof syncCoinsUI === "function") syncCoinsUI();
+      return { ok: true, balance: finalBal };
+    } catch (txErr) {
+      if (String(txErr?.message || "").includes("INSUFFICIENT_TOKENS")) {
+        return { ok: false, balance: localCurrent };
+      }
+      // Fallback to local save only if Firestore transaction temporarily unavailable
+    }
+  }
+  const nextBal = Math.max(0, localCurrent + delta);
+  if (typeof saveZyroCoins === "function") {
+    saveZyroCoins(nextBal);
+  } else {
+    localStorage.setItem("upch_zyro_coins", String(nextBal));
+    if (typeof syncCoinsUI === "function") syncCoinsUI();
+  }
+  return { ok: true, balance: nextBal };
+}
+
+window.unlockAndGeneratePaidImage = async function(rawPrompt){
+  if (window.__zyroPaidImageBusy) {
+    showToast("⏳ Ek image abhi ban rahi hai, thoda ruk jao!");
+    return;
+  }
+  const promptClean = String(rawPrompt || "").trim() || "futuristic neon cyberpunk sports car";
+  const bal = (typeof getZyroCoins === "function") ? getZyroCoins() : 0;
+  if (bal < ZYRO_EXTRA_IMAGE_TOKEN_COST) {
+    await pushAIHistory(
+      "model",
+      `🪙 **Tokens kam hain bhai!** Extra image unlock karne ke liye **${ZYRO_EXTRA_IMAGE_TOKEN_COST} Tokens** chahiye, aur abhi tumhare paas **${bal} Tokens** hain. Daily bonus claim karke ya games khel kar coins badha lo!`,
+      "",
+      [{ tool: "navigate_to_screen", args: { target: "coin_wallet" }, requiresConfirmation: false, label: "🪙 Open Coin Wallet" }]
+    );
+    return;
+  }
+
+  window.__zyroPaidImageBusy = true;
+  const charge = await adjustZyroCoinsAtomic(-ZYRO_EXTRA_IMAGE_TOKEN_COST);
+  if (!charge.ok) {
+    window.__zyroPaidImageBusy = false;
+    await pushAIHistory(
+      "model",
+      `🪙 **Tokens kam hain bhai!** Extra image ke liye **${ZYRO_EXTRA_IMAGE_TOKEN_COST} Tokens** chahiye (abhi balance: **${charge.balance} Tokens**).`,
+      "",
+      [{ tool: "navigate_to_screen", args: { target: "coin_wallet" }, requiresConfirmation: false, label: "🪙 Open Coin Wallet" }]
+    );
+    return;
+  }
+
+  const box = document.getElementById("zyroAiMessages");
+  const scrollArea = document.getElementById("zyroAiScrollArea");
+  const typingId = "zai-loading-paid-" + Date.now();
+  if (box) {
+    box.insertAdjacentHTML("beforeend",
+      '<div class="zai-msg-ai" id="' + typingId + '" style="margin-top:16px">' +
+        '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
+        '<div class="zai-ai-body" style="color:#fbbf24;font-style:italic">✨ 500 Tokens unlocked — generating your image...</div>' +
+      '</div>');
+    if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
+  }
+
+  try {
+    const imgMeta = await generateImage(promptClean, true);
+    const imageUrl = typeof imgMeta === "string" ? imgMeta : imgMeta.imageUrl;
+    if (!imageUrl) throw new Error("Empty image URL");
+    document.getElementById(typingId)?.remove();
+    await pushAIHistory("model", `यह रही तेरी extra image मेरे भाई! ✨🔥 (500 Tokens used • Balance: ${charge.balance})`, imageUrl, []);
+    if (typeof showToast === "function") showToast("🎨 Image unlocked! (-500 Tokens)");
+  } catch (err) {
+    // Auto-refund 500 tokens cleanly if image generation fails!
+    const refund = await adjustZyroCoinsAtomic(ZYRO_EXTRA_IMAGE_TOKEN_COST);
+    document.getElementById(typingId)?.remove();
+    await pushAIHistory(
+      "model",
+      `भाई, अभी इमेज सर्वर पर लोड था इसलिए फोटो नहीं बन पाई — तुम्हारे **500 Tokens वापस refund** कर दिए गए हैं! (Balance: **${refund.balance} Tokens**) 🔄`
+    );
+  } finally {
+    window.__zyroPaidImageBusy = false;
+  }
+};
 
 // ---------- AI CHAT HISTORY (ACTIVE THREAD MESSAGES) ----------
 function loadAIHistory(){
@@ -25773,22 +25991,66 @@ async function sendZyroAIMessage(){
   }
 
   if(isImageRequest){
+    const activeUid = (currentUser && currentUser.uid) ? currentUser.uid : "guest_user";
     const promptClean = text.replace(/create image:/i, "")
       .replace(/photo banakar do|photo bana kar do|photo bana do|photo banao|photo bana|image banakar do|image bana kar do|image generate|generate image|generate photo|image banao|tasveer banao|tasvir banao|picture banao|drawing banao|की फोटो बनाओ|फोटो बनाओ|फोटो बनाकर दो|इमेज बनाओ|तस्वीर बनाओ/gi, "").trim() || text;
+
+    const usageNow = await fetchZyroUsage(activeUid);
+    if (usageNow.imageCount >= ZYRO_DAILY_FREE_IMAGES) {
+      document.getElementById(typingId)?.remove();
+      const bal = (typeof getZyroCoins === "function") ? getZyroCoins() : 0;
+      const outMsg =
+        "**You are out of images!**\n\n" +
+        `Aaj ki **${ZYRO_DAILY_FREE_IMAGES} free images** ki limit poori ho gayi hai. Kal raat 12 baje (IST) phir 4 nayi free images milengi — ya **${ZYRO_EXTRA_IMAGE_TOKEN_COST} Tokens** dekar abhi ek nayi image unlock karo! 🎨\n` +
+        `_(Current Balance: 🪙 ${bal.toLocaleString()} Tokens)_`;
+      const actionButtons = [
+        {
+          tool: "unlock_paid_image",
+          args: { prompt: promptClean },
+          requiresConfirmation: false,
+          label: `🎨 Unlock 1 New Image (${ZYRO_EXTRA_IMAGE_TOKEN_COST} Tokens)`
+        },
+        {
+          tool: "navigate_to_screen",
+          args: { target: "coin_wallet" },
+          requiresConfirmation: false,
+          label: "🪙 Coin Wallet"
+        }
+      ];
+      await pushAIHistory("model", outMsg, "", actionButtons);
+      return;
+    }
+
     try{
       const imgMeta = await generateImage(promptClean, true);
       const imageUrl = typeof imgMeta === "string" ? imgMeta : imgMeta.imageUrl;
       if (!imageUrl) throw new Error("Empty image URL");
+      await incrementPhotoCount(activeUid);
       document.getElementById(typingId)?.remove();
       const caption = "यह रही तेरी शानदार फोटो मेरे भाई! ✨🔥";
       await pushAIHistory("model", caption, imageUrl, []);
     }catch(imgErr){
       console.warn("Image gen fail:", imgErr);
       document.getElementById(typingId)?.remove();
-      await pushAIHistory("model", "भाई, अभी इमेज सर्वर पर थोड़ा लोड है! एक बार दोबारा ट्राई कर मेरे भाई! 🔄🔥");
+      await pushAIHistory("model", "भाई, अभी इमेज सर्वर पर थोड़ा लोड है! तुम्हारा image chance safe hai — एक बार दोबारा ट्राई कर मेरे भाई! 🔄🔥");
     }
     return;
   }
+
+  // Daily generous chat limit (120/day IST reset) + anti-spam burst guard (12/min)
+  const chatUid = (currentUser && currentUser.uid) ? currentUser.uid : "guest_user";
+  if (!checkChatBurstLimit()) {
+    document.getElementById(typingId)?.remove();
+    await pushAIHistory("model", "थोड़ा साँस ले ले भाई! 😅 1 मिनट में थोड़े ज़्यादा मैसेज आ गए — 30 सेकंड बाद फिर भेजो।");
+    return;
+  }
+  const chatUsageNow = await fetchZyroUsage(chatUid);
+  if (chatUsageNow.chatCount >= ZYRO_DAILY_CHAT_LIMIT) {
+    document.getElementById(typingId)?.remove();
+    await pushAIHistory("model", "भाई, आज की daily chat limit पूरी हो गई है! 😊 कल रात 12 बजे (IST) के बाद फिर मस्त बात करते हैं।");
+    return;
+  }
+  incrementDailyChatCount(chatUid).catch(() => {});
 
   // Check if the user is asking for a Google Workspace action (Calendar, Tasks, Drive, Docs)
   const handledByWorkspace = await tryHandleZyroWorkspaceCommand(text, activeChatId, typingId);
@@ -31464,8 +31726,17 @@ function getZyroCoins(){
 }
 
 function saveZyroCoins(count){
-  localStorage.setItem("upch_zyro_coins", String(count));
+  const safe = Math.max(0, Math.floor(Number(count) || 0));
+  localStorage.setItem("upch_zyro_coins", String(safe));
   syncCoinsUI();
+  if (typeof currentUser !== "undefined" && currentUser && currentUser.uid && typeof db !== "undefined" && db) {
+    try {
+      db.collection("users").doc(currentUser.uid).set({
+        zyroCoins: safe,
+        zyroCoinsUpdatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).catch(() => {});
+    } catch (e) {}
+  }
 }
 
 function syncCoinsUI(){

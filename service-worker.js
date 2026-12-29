@@ -1,11 +1,11 @@
-const CACHE_NAME = "zyro-play-v11";
+const CACHE_NAME = "zyro-play-v12";
 
 const FILES_TO_CACHE = [
   "/",
   "/index.html",
   "/manifest.json",
   "/zyro-z-logo.png",
-  "/icon.svg",
+  "/zyro-z-logo-192.png",
   "/cobra_logo.png",
   "/reels-clapperboard.svg"
 ];
@@ -13,7 +13,11 @@ const FILES_TO_CACHE = [
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(FILES_TO_CACHE);
+      return Promise.allSettled(
+        FILES_TO_CACHE.map(function (url) {
+          return cache.add(url);
+        })
+      );
     })
   );
 

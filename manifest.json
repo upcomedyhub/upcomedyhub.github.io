@@ -22,7 +22,7 @@
       "purpose": "any"
     },
     {
-      "src": "/zyro-z-logo.png",
+      "src": "/zyro-z-logo-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"

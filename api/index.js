@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
 
@@ -10,6 +11,7 @@ const rootDir = path.join(__dirname, '..');
 
 const app = express();
 
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
@@ -26,16 +28,18 @@ app.use(express.static(rootDir, {
 }));
 app.use(express.static(path.join(rootDir, 'public')));
 
-// Ensure uploads directory exists
-const uploadsDir = path.join(rootDir, 'uploads', 'videos');
-try {
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
+// Ensure uploads directory exists (local/self-hosted only; Vercel serverless is read-only)
+const uploadsDir = path.join(process.env.VERCEL ? '/tmp' : rootDir, 'uploads', 'videos');
+if (!process.env.VERCEL) {
+  try {
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+  } catch (e) {
+    console.warn('Uploads directory warning:', e?.message || e);
   }
-} catch (e) {
-  console.warn('Uploads directory warning:', e?.message || e);
+  app.use('/uploads', express.static(path.join(rootDir, 'uploads')));
 }
-app.use('/uploads', express.static(path.join(rootDir, 'uploads')));
 
 // Configure Multer for Video Uploads (up to 120MB)
 const videoStorage = multer.diskStorage({
@@ -59,12 +63,37 @@ const videoUpload = multer({
 // CORS
 // =====================================================
 
+const ALLOWED_CORS_EXACT_ORIGINS = new Set([
+  'https://upcomedyhub.github.io',
+  'https://upcomedyhub.vercel.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'https://localhost',
+  'capacitor://localhost'
+]);
+
+function isAllowedCorsOrigin(origin) {
+  if (!origin || typeof origin !== 'string') return false;
+  if (ALLOWED_CORS_EXACT_ORIGINS.has(origin)) return true;
+  if (/^https:\/\/upcomedyhub-[a-z0-9-]+\.vercel\.app$/i.test(origin)) return true;
+  if (/^https:\/\/ais-(?:dev|pre)-[a-z0-9-]+\.[a-z0-9-]+\.run\.app$/i.test(origin)) return true;
+  return false;
+}
+
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
+  const origin = String(req.headers.origin || '').trim();
+  res.header('Vary', 'Origin');
+  if (origin && isAllowedCorsOrigin(origin)) {
+    res.header('Access-Control-Allow-Origin', origin);
+  }
   res.header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key');
+  res.header('Access-Control-Expose-Headers', 'Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset');
 
   if (req.method === 'OPTIONS') {
+    if (origin && !isAllowedCorsOrigin(origin)) {
+      return res.sendStatus(403);
+    }
     return res.sendStatus(200);
   }
 
@@ -686,49 +715,501 @@ function extractGeminiGroundingSources(resp) {
 }
 
 // =====================================================
-// PHASE 2: VERIFIED FACT CACHE + FEEDBACK / CORRECTION LEARNING STORE
+// PHASE 2: PERSISTENT BRAIN STORE (Firestore REST / Upstash Redis / File Fallback)
+// + SLIDING-WINDOW IP RATE LIMITER
 // =====================================================
 const ZYRO_BRAIN_STORE_PATH = path.join(process.env.VERCEL ? '/tmp' : rootDir, 'zyro_brain_store.json');
 const ZYRO_FACT_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours auto-refresh
+const ZYRO_BRAIN_REFRESH_MS = 5 * 60 * 1000; // Refresh from persistent store every 5 mins
+const ZYRO_BRAIN_REDIS_KEY = 'zyro:brain_store:v1';
+const ZYRO_BRAIN_FIRESTORE_DOC = 'system_brain/zyro_brain';
+const MAX_RATE_LIMIT_BUCKETS = 5000;
 
 let zyroBrainStore = {
   verifiedFacts: [],
-  factCache: {},
+  factCache: Object.create(null),
   feedbackLog: []
 };
+let zyroBrainLoadedAt = 0;
+let zyroBrainLoadPromise = null;
+let zyroBrainSavePromise = null;
+let firestoreTokenCache = { token: '', expiresAt: 0, projectId: '' };
 
-function loadZyroBrainStore() {
+function isSafeBrainKey(key) {
+  return typeof key === 'string' && key.length >= 4 && key.length <= 200 && key !== '__proto__' && key !== 'constructor' && key !== 'prototype';
+}
+
+function getUpstashConfig() {
+  const rawUrl = String(process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
+  const token = String(process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  if (!rawUrl || !token) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return null;
+    return { url: parsed.origin, token };
+  } catch {
+    return null;
+  }
+}
+
+function getFirestoreServiceAccount() {
+  try {
+    const rawJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+    if (rawJson) {
+      const parsed = JSON.parse(rawJson);
+      if (parsed && parsed.client_email && parsed.private_key && parsed.project_id) {
+        return {
+          clientEmail: String(parsed.client_email).trim(),
+          privateKey: String(parsed.private_key).replace(/\\n/g, '\n'),
+          projectId: String(parsed.project_id).trim()
+        };
+      }
+    }
+    const clientEmail = String(process.env.FIREBASE_CLIENT_EMAIL || '').trim();
+    const privateKey = String(process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+    const projectId = String(process.env.FIREBASE_PROJECT_ID || '').trim();
+    if (clientEmail && privateKey && projectId) {
+      return { clientEmail, privateKey, projectId };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function getBrainStoreBackend() {
+  if (getFirestoreServiceAccount()) return 'firestore';
+  if (getUpstashConfig()) return 'upstash_redis';
+  return process.env.VERCEL ? 'ephemeral_tmp' : 'local_file';
+}
+
+function getRateLimiterBackend() {
+  return getUpstashConfig() ? 'upstash_redis' : 'in_memory';
+}
+
+function sanitizeBrainPayload(parsed) {
+  const safeCache = Object.create(null);
+  if (parsed && parsed.factCache && typeof parsed.factCache === 'object') {
+    for (const [k, v] of Object.entries(parsed.factCache)) {
+      if (isSafeBrainKey(k) && v && typeof v === 'object' && typeof v.brief === 'string') {
+        safeCache[k] = {
+          query: cleanText(String(v.query || ''), 240),
+          brief: String(v.brief).slice(0, 2200),
+          sources: Array.isArray(v.sources) ? v.sources.slice(0, 6) : [],
+          verifiedAt: Number(v.verifiedAt) || 0,
+          ttlMs: Number(v.ttlMs) || ZYRO_FACT_CACHE_TTL_MS
+        };
+      }
+    }
+  }
+  return {
+    verifiedFacts: Array.isArray(parsed?.verifiedFacts) ? parsed.verifiedFacts.slice(-120) : [],
+    factCache: safeCache,
+    feedbackLog: Array.isArray(parsed?.feedbackLog) ? parsed.feedbackLog.slice(-120) : []
+  };
+}
+
+function pruneZyroBrainStore() {
+  zyroBrainStore.feedbackLog = (Array.isArray(zyroBrainStore.feedbackLog) ? zyroBrainStore.feedbackLog : []).slice(-120);
+  zyroBrainStore.verifiedFacts = (Array.isArray(zyroBrainStore.verifiedFacts) ? zyroBrainStore.verifiedFacts : []).slice(-120);
+  const cacheObj = zyroBrainStore.factCache || Object.create(null);
+  const cacheKeys = Object.keys(cacheObj).filter(isSafeBrainKey);
+  if (cacheKeys.length > 80) {
+    cacheKeys
+      .sort((a, b) => (cacheObj[a]?.verifiedAt || 0) - (cacheObj[b]?.verifiedAt || 0))
+      .slice(0, cacheKeys.length - 80)
+      .forEach(k => delete cacheObj[k]);
+  }
+}
+
+function base64UrlEncode(input) {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+async function getFirestoreAccessToken(sa) {
+  const now = Date.now();
+  if (firestoreTokenCache.token && firestoreTokenCache.projectId === sa.projectId && now < firestoreTokenCache.expiresAt - 120000) {
+    return firestoreTokenCache.token;
+  }
+  const iat = Math.floor(now / 1000);
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = base64UrlEncode(JSON.stringify({
+    iss: sa.clientEmail,
+    scope: 'https://www.googleapis.com/auth/datastore',
+    aud: 'https://oauth2.googleapis.com/token',
+    exp: iat + 3600,
+    iat
+  }));
+  const signingInput = `${header}.${claim}`;
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(signingInput);
+  signer.end();
+  const signature = signer.sign(sa.privateKey)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+  const assertion = `${signingInput}.${signature}`;
+
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion
+    }),
+    signal: AbortSignal.timeout(5000)
+  });
+  if (!tokenRes.ok) {
+    throw new Error(`Firestore token HTTP ${tokenRes.status}`);
+  }
+  const tokenData = await tokenRes.json();
+  if (!tokenData?.access_token) {
+    throw new Error('Missing Firestore access token');
+  }
+  firestoreTokenCache = {
+    token: tokenData.access_token,
+    expiresAt: now + ((Number(tokenData.expires_in) || 3600) * 1000),
+    projectId: sa.projectId
+  };
+  return firestoreTokenCache.token;
+}
+
+function loadZyroBrainStoreFromFile() {
   try {
     if (fs.existsSync(ZYRO_BRAIN_STORE_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(ZYRO_BRAIN_STORE_PATH, 'utf8'));
       if (parsed && typeof parsed === 'object') {
-        zyroBrainStore = {
-          verifiedFacts: Array.isArray(parsed.verifiedFacts) ? parsed.verifiedFacts : [],
-          factCache: (parsed.factCache && typeof parsed.factCache === 'object') ? parsed.factCache : {},
-          feedbackLog: Array.isArray(parsed.feedbackLog) ? parsed.feedbackLog : []
-        };
+        zyroBrainStore = sanitizeBrainPayload(parsed);
       }
     }
   } catch (e) {}
 }
 
-function saveZyroBrainStore() {
+function writeZyroBrainStoreToFile() {
   try {
-    // Keep store lightweight
-    zyroBrainStore.feedbackLog = (zyroBrainStore.feedbackLog || []).slice(-120);
-    zyroBrainStore.verifiedFacts = (zyroBrainStore.verifiedFacts || []).slice(-120);
-    const cacheKeys = Object.keys(zyroBrainStore.factCache || {});
-    if (cacheKeys.length > 80) {
-      cacheKeys
-        .sort((a, b) => (zyroBrainStore.factCache[a]?.verifiedAt || 0) - (zyroBrainStore.factCache[b]?.verifiedAt || 0))
-        .slice(0, cacheKeys.length - 80)
-        .forEach(k => delete zyroBrainStore.factCache[k]);
-    }
     fs.writeFileSync(ZYRO_BRAIN_STORE_PATH, JSON.stringify(zyroBrainStore, null, 2), 'utf8');
   } catch (e) {}
 }
 
-loadZyroBrainStore();
+async function readRemoteBrainStore() {
+  const sa = getFirestoreServiceAccount();
+  if (sa) {
+    const token = await getFirestoreAccessToken(sa);
+    const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(sa.projectId)}/databases/(default)/documents/${ZYRO_BRAIN_FIRESTORE_DOC}`;
+    const res = await fetch(docUrl, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(4500)
+    });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Firestore read HTTP ${res.status}`);
+    const doc = await res.json();
+    const rawJson = doc?.fields?.payloadJson?.stringValue;
+    return rawJson ? JSON.parse(rawJson) : null;
+  }
+
+  const upstash = getUpstashConfig();
+  if (upstash) {
+    const res = await fetch(`${upstash.url}/get/${encodeURIComponent(ZYRO_BRAIN_REDIS_KEY)}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${upstash.token}` },
+      signal: AbortSignal.timeout(3500)
+    });
+    if (!res.ok) throw new Error(`Upstash read HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data?.result || typeof data.result !== 'string') return null;
+    return JSON.parse(data.result);
+  }
+
+  return null;
+}
+
+async function writeRemoteBrainStore(serialized) {
+  const sa = getFirestoreServiceAccount();
+  if (sa) {
+    const token = await getFirestoreAccessToken(sa);
+    const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(sa.projectId)}/databases/(default)/documents/${ZYRO_BRAIN_FIRESTORE_DOC}`;
+    const res = await fetch(docUrl, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        fields: {
+          payloadJson: { stringValue: serialized },
+          updatedAt: { stringValue: new Date().toISOString() }
+        }
+      }),
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!res.ok) throw new Error(`Firestore write HTTP ${res.status}`);
+    return true;
+  }
+
+  const upstash = getUpstashConfig();
+  if (upstash) {
+    const res = await fetch(`${upstash.url}/set/${encodeURIComponent(ZYRO_BRAIN_REDIS_KEY)}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${upstash.token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(serialized),
+      signal: AbortSignal.timeout(3500)
+    });
+    if (!res.ok) throw new Error(`Upstash write HTTP ${res.status}`);
+    return true;
+  }
+
+  return false;
+}
+
+async function ensureZyroBrainLoaded(force = false) {
+  const now = Date.now();
+  const backend = getBrainStoreBackend();
+  const hasRemote = backend === 'firestore' || backend === 'upstash_redis';
+  if (!force && zyroBrainLoadedAt > 0 && (!hasRemote || now - zyroBrainLoadedAt < ZYRO_BRAIN_REFRESH_MS)) {
+    return zyroBrainStore;
+  }
+  if (zyroBrainLoadPromise) return zyroBrainLoadPromise;
+  zyroBrainLoadPromise = (async () => {
+    try {
+      if (hasRemote) {
+        const remote = await readRemoteBrainStore();
+        if (remote && typeof remote === 'object') {
+          zyroBrainStore = sanitizeBrainPayload(remote);
+          writeZyroBrainStoreToFile();
+        } else {
+          loadZyroBrainStoreFromFile();
+        }
+      } else {
+        loadZyroBrainStoreFromFile();
+      }
+      zyroBrainLoadedAt = Date.now();
+    } catch (e) {
+      if (zyroBrainLoadedAt === 0) {
+        loadZyroBrainStoreFromFile();
+      }
+      zyroBrainLoadedAt = Date.now();
+      console.warn('Zyro brain store sync fallback:', e?.message || e);
+    } finally {
+      zyroBrainLoadPromise = null;
+    }
+    return zyroBrainStore;
+  })();
+  return zyroBrainLoadPromise;
+}
+
+function saveZyroBrainStore({ awaitRemote = false } = {}) {
+  pruneZyroBrainStore();
+  writeZyroBrainStoreToFile();
+  const backend = getBrainStoreBackend();
+  if (backend !== 'firestore' && backend !== 'upstash_redis') {
+    return Promise.resolve(false);
+  }
+  const serialized = JSON.stringify(zyroBrainStore);
+  const task = writeRemoteBrainStore(serialized).catch((e) => {
+    console.warn('Zyro brain store remote save warning:', e?.message || e);
+    return false;
+  });
+  zyroBrainSavePromise = task;
+  if (awaitRemote) return task;
+  return task;
+}
+
+// Initial local hydration (non-blocking for cold start)
+loadZyroBrainStoreFromFile();
+
+// =====================================================
+// IP RATE LIMITER (Memory-safe sliding window + optional Upstash Redis)
+// =====================================================
+const rateLimitBuckets = new Map();
+let lastRateBucketPruneAt = Date.now();
+
+function getClientIp(req) {
+  if (process.env.VERCEL) {
+    const vercelIp = String(req.headers['x-real-ip'] || req.headers['x-vercel-forwarded-for'] || '').split(',')[0].trim();
+    if (vercelIp) return vercelIp.slice(0, 64);
+  }
+  const expressIp = String(req.ip || req.socket?.remoteAddress || 'unknown').trim();
+  return expressIp.slice(0, 64) || 'unknown';
+}
+
+function pruneExpiredRateBuckets(now) {
+  if (now - lastRateBucketPruneAt < 60000 && rateLimitBuckets.size < MAX_RATE_LIMIT_BUCKETS) return;
+  lastRateBucketPruneAt = now;
+  for (const [key, entry] of rateLimitBuckets.entries()) {
+    if (!entry || entry.resetAt <= now) {
+      rateLimitBuckets.delete(key);
+    }
+  }
+  if (rateLimitBuckets.size > MAX_RATE_LIMIT_BUCKETS) {
+    const excess = rateLimitBuckets.size - MAX_RATE_LIMIT_BUCKETS;
+    let removed = 0;
+    for (const key of rateLimitBuckets.keys()) {
+      rateLimitBuckets.delete(key);
+      removed++;
+      if (removed >= excess) break;
+    }
+  }
+}
+
+async function consumeRateLimitWindow(bucketKey, limit, windowMs) {
+  const now = Date.now();
+  const upstash = getUpstashConfig();
+  if (upstash) {
+    try {
+      const pipeRes = await fetch(`${upstash.url}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${upstash.token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify([
+          ['INCR', bucketKey],
+          ['PEXPIRE', bucketKey, String(windowMs), 'NX'],
+          ['PTTL', bucketKey]
+        ]),
+        signal: AbortSignal.timeout(1500)
+      });
+      if (pipeRes.ok) {
+        const results = await pipeRes.json();
+        const count = Number(results?.[0]?.result) || 1;
+        const pttl = Number(results?.[2]?.result);
+        const ttlMs = pttl > 0 ? pttl : windowMs;
+        return {
+          allowed: count <= limit,
+          remaining: Math.max(0, limit - count),
+          resetAt: now + ttlMs,
+          retryAfterSec: Math.max(1, Math.ceil(ttlMs / 1000))
+        };
+      }
+    } catch {
+      // Fall through cleanly to local in-memory bucket
+    }
+  }
+
+  pruneExpiredRateBuckets(now);
+  let entry = rateLimitBuckets.get(bucketKey);
+  if (!entry || entry.resetAt <= now) {
+    entry = { count: 0, resetAt: now + windowMs };
+  }
+  entry.count += 1;
+  rateLimitBuckets.set(bucketKey, entry);
+  const ttlMs = Math.max(1000, entry.resetAt - now);
+  return {
+    allowed: entry.count <= limit,
+    remaining: Math.max(0, limit - entry.count),
+    resetAt: entry.resetAt,
+    retryAfterSec: Math.max(1, Math.ceil(ttlMs / 1000))
+  };
+}
+
+function createIpRateLimiter({ name, windows, message }) {
+  const safeName = String(name || 'api').replace(/[^a-z0-9_-]/gi, '_');
+  const ruleWindows = Array.isArray(windows) ? windows : [];
+  return async (req, res, next) => {
+    try {
+      const ip = getClientIp(req);
+      let tightest = null;
+      for (const w of ruleWindows) {
+        const key = `zyro:rl:${safeName}:${w.label}:${ip}`;
+        const result = await consumeRateLimitWindow(key, w.limit, w.windowMs);
+        if (!result.allowed) {
+          res.setHeader('X-RateLimit-Limit', String(w.limit));
+          res.setHeader('X-RateLimit-Remaining', '0');
+          res.setHeader('X-RateLimit-Reset', String(Math.ceil(result.resetAt / 1000)));
+          res.setHeader('Retry-After', String(result.retryAfterSec));
+          return res.status(429).json({
+            success: false,
+            error: message || `Bhai thoda slow! Bahut zyada requests aa gayi hain. ${result.retryAfterSec} second baad try karo.`,
+            retryAfterSec: result.retryAfterSec
+          });
+        }
+        if (!tightest || result.remaining < tightest.remaining) {
+          tightest = { ...result, limit: w.limit };
+        }
+      }
+      if (tightest) {
+        res.setHeader('X-RateLimit-Limit', String(tightest.limit));
+        res.setHeader('X-RateLimit-Remaining', String(tightest.remaining));
+        res.setHeader('X-RateLimit-Reset', String(Math.ceil(tightest.resetAt / 1000)));
+      }
+      return next();
+    } catch {
+      return next();
+    }
+  };
+}
+
+function requireAdminKeyIfConfigured(req, res, next) {
+  const configuredKey = String(process.env.ZYRO_ADMIN_API_KEY || '').trim();
+  if (!configuredKey) return next();
+  const providedKey = String(req.headers['x-admin-key'] || '').trim();
+  if (!providedKey) {
+    return res.status(401).json({ success: false, error: 'Admin key required' });
+  }
+  const expectedBuf = Buffer.from(configuredKey, 'utf8');
+  const providedBuf = Buffer.from(providedKey, 'utf8');
+  if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+    return res.status(403).json({ success: false, error: 'Invalid admin key' });
+  }
+  return next();
+}
+
+const aiChatRateLimiter = createIpRateLimiter({
+  name: 'ai_chat',
+  windows: [
+    { label: '1m', limit: 20, windowMs: 60 * 1000 },
+    { label: '24h', limit: 180, windowMs: 24 * 60 * 60 * 1000 }
+  ]
+});
+const aiImageRateLimiter = createIpRateLimiter({
+  name: 'ai_image',
+  windows: [
+    { label: '1m', limit: 8, windowMs: 60 * 1000 },
+    { label: '24h', limit: 40, windowMs: 24 * 60 * 60 * 1000 }
+  ],
+  message: 'Bhai image generator thoda busy hai! Kuch second baad dobara try karo.'
+});
+const aiTranscribeRateLimiter = createIpRateLimiter({
+  name: 'ai_transcribe',
+  windows: [{ label: '1m', limit: 12, windowMs: 60 * 1000 }]
+});
+const aiWorkspaceRateLimiter = createIpRateLimiter({
+  name: 'ai_workspace',
+  windows: [{ label: '1m', limit: 15, windowMs: 60 * 1000 }]
+});
+const aiFeedbackRateLimiter = createIpRateLimiter({
+  name: 'ai_feedback',
+  windows: [{ label: '1m', limit: 15, windowMs: 60 * 1000 }]
+});
+const aiFactsReadRateLimiter = createIpRateLimiter({
+  name: 'ai_facts_read',
+  windows: [{ label: '1m', limit: 30, windowMs: 60 * 1000 }]
+});
+const aiFactsWriteRateLimiter = createIpRateLimiter({
+  name: 'ai_facts_write',
+  windows: [{ label: '1m', limit: 15, windowMs: 60 * 1000 }]
+});
+const chatThreadRateLimiter = createIpRateLimiter({
+  name: 'chat_threads',
+  windows: [{ label: '1m', limit: 40, windowMs: 60 * 1000 }]
+});
+const chatMemorySyncRateLimiter = createIpRateLimiter({
+  name: 'chat_memory_sync',
+  windows: [{ label: '1m', limit: 12, windowMs: 60 * 1000 }]
+});
+const videoUploadRateLimiter = createIpRateLimiter({
+  name: 'video_upload',
+  windows: [{ label: '1m', limit: 6, windowMs: 60 * 1000 }]
+});
 
 function normalizeCacheKey(q) {
   return cleanText(String(q || '').toLowerCase(), 200)
@@ -757,8 +1238,10 @@ function findMatchingVerifiedFacts(promptText, history) {
 function getCachedLiveResearch(normalizedQuery) {
   if (!normalizedQuery || normalizedQuery === '__TOP_INDIA_NEWS__') return null;
   const key = normalizeCacheKey(normalizedQuery);
-  if (!key || key.length < 4) return null;
-  const entry = zyroBrainStore.factCache?.[key];
+  if (!isSafeBrainKey(key)) return null;
+  const entry = Object.prototype.hasOwnProperty.call(zyroBrainStore.factCache || {}, key)
+    ? zyroBrainStore.factCache[key]
+    : null;
   if (!entry || !entry.brief) return null;
   if (Date.now() - (entry.verifiedAt || 0) > (entry.ttlMs || ZYRO_FACT_CACHE_TTL_MS)) {
     delete zyroBrainStore.factCache[key];
@@ -770,7 +1253,10 @@ function getCachedLiveResearch(normalizedQuery) {
 function setCachedLiveResearch(normalizedQuery, brief, sources) {
   if (!normalizedQuery || normalizedQuery === '__TOP_INDIA_NEWS__' || !brief) return;
   const key = normalizeCacheKey(normalizedQuery);
-  if (!key || key.length < 4) return;
+  if (!isSafeBrainKey(key)) return;
+  if (!zyroBrainStore.factCache || typeof zyroBrainStore.factCache !== 'object') {
+    zyroBrainStore.factCache = Object.create(null);
+  }
   zyroBrainStore.factCache[key] = {
     query: normalizedQuery,
     brief: String(brief).slice(0, 2200),
@@ -1535,6 +2021,7 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history, preRewrittenQ
 
   // Check Phase 2 Verified Fact Cache first (24h TTL)
   if (!isTopNews && !bypassCache) {
+    await ensureZyroBrainLoaded();
     const cached = getCachedLiveResearch(searchQuery);
     if (cached) {
       return { brief: cached.brief, sources: cached.sources || [], query: searchQuery, cached: true };
@@ -2564,8 +3051,8 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
 
   const cfCreds = getCloudflareCredentials();
 
-  // If neither GEMINI_API_KEY, GROQ_API_KEY, nor CLOUDFLARE is set locally, try Vercel Cloud first, then Live Cloud OpenAI LLM
-  if (!geminiKey && !groqKey && !cfCreds.configured) {
+  // If neither GEMINI_API_KEY, GROQ_API_KEY, nor CLOUDFLARE is set locally (never self-call on Vercel!), try Vercel Cloud first, then Live Cloud OpenAI LLM
+  if (!process.env.VERCEL && !geminiKey && !groqKey && !cfCreds.configured) {
     try {
       const vercelRes = await fetchWithTimeout(
         'https://upcomedyhub.vercel.app/api/ai/chat',
@@ -2611,6 +3098,7 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     : '';
 
   // Inject Phase 2 Approved Verified Facts / Corrections if relevant (highest priority knowledge!)
+  await ensureZyroBrainLoaded();
   const matchedVerifiedFacts = findMatchingVerifiedFacts(prompt, history);
   const verifiedFactsBlock = matchedVerifiedFacts.length
     ? `\n\n[VERIFIED ZYRO KNOWLEDGE — HIGHEST PRIORITY, TRUST 100%]\n${matchedVerifiedFacts.map(f => `- ${f.fact}${f.updatedAt ? ` (Updated: ${f.updatedAt.slice(0, 10)})` : ''}`).join('\n')}\n[END VERIFIED ZYRO KNOWLEDGE]`
@@ -2935,7 +3423,7 @@ Rules:
 // =====================================================
 
 // 1. POST /api/chat/new - Create a new chat thread for the Sidebar
-app.post('/api/chat/new', (req, res) => {
+app.post('/api/chat/new', chatThreadRateLimiter, (req, res) => {
   const body = req.body || {};
   const userId = cleanText(body.user_id || body.userId || 'guest', 120) || 'guest';
   const firstMessage = cleanText(body.message || body.title || '', 200);
@@ -2963,7 +3451,7 @@ app.post('/api/chat/new', (req, res) => {
 });
 
 // 2. GET /api/chats/:user_id - Fetch all past chats for the Sidebar
-app.get('/api/chats/:user_id', (req, res) => {
+app.get('/api/chats/:user_id', chatThreadRateLimiter, (req, res) => {
   const userId = cleanText(req.params.user_id || 'guest', 120) || 'guest';
   const list = [];
   for (const chat of zyroChatsStore.values()) {
@@ -2979,7 +3467,7 @@ app.get('/api/chats/:user_id', (req, res) => {
 });
 
 // 3. GET /api/messages/:chat_id - Fetch all messages for a specific chat
-app.get('/api/messages/:chat_id', (req, res) => {
+app.get('/api/messages/:chat_id', chatThreadRateLimiter, (req, res) => {
   const chatId = cleanText(req.params.chat_id || '', 120);
   const messages = zyroMessagesStore.get(chatId) || [];
   return res.json({
@@ -2990,7 +3478,7 @@ app.get('/api/messages/:chat_id', (req, res) => {
 });
 
 // 4. DELETE /api/chats/:chat_id - Delete a chat thread and its messages
-app.delete('/api/chats/:chat_id', (req, res) => {
+app.delete('/api/chats/:chat_id', chatThreadRateLimiter, (req, res) => {
   const chatId = cleanText(req.params.chat_id || '', 120);
   zyroChatsStore.delete(chatId);
   zyroMessagesStore.delete(chatId);
@@ -3001,7 +3489,7 @@ app.delete('/api/chats/:chat_id', (req, res) => {
 });
 
 // 5. POST /api/chat/memory-sync - Background Memory Sync Engine (Step 5)
-app.post('/api/chat/memory-sync', async (req, res) => {
+app.post('/api/chat/memory-sync', chatMemorySyncRateLimiter, async (req, res) => {
   const body = req.body || {};
   const userId = cleanText(body.user_id || body.userId || 'guest', 120) || 'guest';
   const recentMessages = Array.isArray(body.messages) ? body.messages : [];
@@ -3058,7 +3546,7 @@ app.get('/api/workspace/config', (req, res) => {
   });
 });
 
-app.post('/api/ai/workspace-parse', async (req, res) => {
+app.post('/api/ai/workspace-parse', aiWorkspaceRateLimiter, async (req, res) => {
   const body = req.body || {};
   const prompt = cleanText(body.prompt || body.message || '', 3000);
   const nowIso = cleanText(body.nowIso || new Date().toISOString(), 60);
@@ -3299,14 +3787,183 @@ async function handleZyroAIChatRequest(req, res) {
   }
 }
 
-app.post('/api/ai/chat', handleZyroAIChatRequest);
-app.post('/api/chat', handleZyroAIChatRequest);
+app.post('/api/ai/chat', aiChatRateLimiter, handleZyroAIChatRequest);
+app.post('/api/chat', aiChatRateLimiter, handleZyroAIChatRequest);
+
+// =====================================================
+// FAST GROQ LIVE SSE STREAMING ENDPOINT (TOKEN-BY-TOKEN)
+// Falls back cleanly via JSON { stream: false } for live-research / image / non-Groq requests
+// =====================================================
+async function handleZyroAIChatStreamRequest(req, res) {
+  const prompt = cleanText(req.body?.prompt || '', 4000);
+  const rawImage = req.body?.image || '';
+  if (!prompt || rawImage) {
+    return res.json({ stream: false, reason: 'invalid_or_vision' });
+  }
+
+  const groqKey = getCleanGroqApiKey();
+  if (!groqKey) {
+    return res.json({ stream: false, reason: 'groq_not_configured' });
+  }
+
+  const history = Array.isArray(req.body?.history) ? req.body.history.slice(-8) : [];
+  const routerLane = classifySmartRouterLane(prompt, false, false, history);
+  if (routerLane !== 'fast_chat' && routerLane !== 'app_intelligence') {
+    return res.json({ stream: false, reason: 'needs_multi_agent', lane: routerLane });
+  }
+
+  const cleanFacts = cleanText(req.body?.userFacts || '', 1500);
+  const rawMem = Array.isArray(req.body?.permanent_memory) ? req.body.permanent_memory : [];
+  const cleanMemoryFacts = rawMem
+    .map(f => cleanText(typeof f === 'string' ? f : (f?.text || ''), 240))
+    .filter(Boolean)
+    .slice(0, 10);
+  const appState = (req.body?.appState && typeof req.body.appState === 'object') ? req.body.appState : null;
+
+  await ensureZyroBrainLoaded();
+  const matchedVerifiedFacts = findMatchingVerifiedFacts(prompt, history);
+  const verifiedFactsBlock = matchedVerifiedFacts.length
+    ? `\n\n[VERIFIED ZYRO KNOWLEDGE — HIGHEST PRIORITY, TRUST 100%]\n${matchedVerifiedFacts.map(f => `- ${f.fact}${f.updatedAt ? ` (Updated: ${f.updatedAt.slice(0, 10)})` : ''}`).join('\n')}\n[END VERIFIED ZYRO KNOWLEDGE]`
+    : '';
+  const baseSys = verifiedFactsBlock ? `${UPCH_SYSTEM_PROMPT}${verifiedFactsBlock}` : UPCH_SYSTEM_PROMPT;
+  const sysPrompt = routerLane === 'app_intelligence'
+    ? `${baseSys}\n\n[ZYRO PLAY APP KNOWLEDGE BASE]\n${JSON.stringify(ZYRO_APP_KNOWLEDGE)}`
+    : baseSys;
+
+  const contextParts = [];
+  if (cleanFacts) contextParts.push(`[USER CONTEXT]\n${cleanFacts}`);
+  if (cleanMemoryFacts.length) contextParts.push(`[USER MEMORY]\n- ${cleanMemoryFacts.join('\n- ')}`);
+  if (isAppRelatedQuery(prompt) && appState) contextParts.push(`[LIVE ZYRO PLAY APP STATE]\n${JSON.stringify(appState)}`);
+  const userMessage = contextParts.length ? `${contextParts.join('\n\n')}\n\nUSER: ${prompt}` : prompt;
+
+  const msgs = [{ role: 'system', content: cleanText(sysPrompt, 8000) }];
+  for (const h of history) {
+    if (!h || !h.text) continue;
+    msgs.push({
+      role: h.role === 'user' ? 'user' : 'assistant',
+      content: cleanText(h.text, 600)
+    });
+  }
+  msgs.push({ role: 'user', content: cleanText(userMessage, 6000) });
+
+  const liveModels = await getActiveGroqChatModels(groqKey);
+  const modelToUse = liveModels[0] || 'llama-3.3-70b-versatile';
+  const controller = new AbortController();
+  const onClose = () => {
+    if (!res.writableEnded) {
+      try { controller.abort(); } catch (e) {}
+    }
+  };
+  res.on('close', onClose);
+
+  let upstream;
+  try {
+    upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${groqKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: modelToUse,
+        messages: msgs,
+        temperature: 0.65,
+        max_tokens: 900,
+        stream: true
+      }),
+      signal: controller.signal
+    });
+  } catch (err) {
+    req.off('close', onClose);
+    if (!res.headersSent) {
+      return res.json({ stream: false, reason: 'upstream_error' });
+    }
+    return;
+  }
+
+  if (!upstream || !upstream.ok || !upstream.body) {
+    req.off('close', onClose);
+    return res.json({ stream: false, reason: 'upstream_status_' + (upstream ? upstream.status : 'none') });
+  }
+
+  res.status(200);
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let inThink = false;
+  let totalEmitted = '';
+
+  const emitChunk = (rawText) => {
+    if (!rawText) return;
+    let chunk = rawText;
+    // Strip <think>...</think> reasoning blocks if a reasoning model is selected
+    while (chunk.length) {
+      if (inThink) {
+        const endIdx = chunk.indexOf('</think>');
+        if (endIdx === -1) return;
+        chunk = chunk.slice(endIdx + 8);
+        inThink = false;
+      } else {
+        const startIdx = chunk.indexOf('<think>');
+        if (startIdx === -1) break;
+        const before = chunk.slice(0, startIdx);
+        if (before) {
+          totalEmitted += before;
+          res.write(`data: ${JSON.stringify({ delta: before })}\n\n`);
+        }
+        chunk = chunk.slice(startIdx + 7);
+        inThink = true;
+      }
+    }
+    if (chunk) {
+      totalEmitted += chunk;
+      res.write(`data: ${JSON.stringify({ delta: chunk })}\n\n`);
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line.startsWith('data:')) continue;
+        const dataStr = line.slice(5).trim();
+        if (!dataStr || dataStr === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(dataStr);
+          const delta = parsed?.choices?.[0]?.delta?.content || '';
+          if (delta) emitChunk(delta);
+        } catch (e) {}
+      }
+    }
+    res.write(`data: ${JSON.stringify({ done: true, model: modelToUse, agentsUsed: ['Groq LPU (Live Stream)'], empty: !totalEmitted.trim() })}\n\n`);
+  } catch (streamErr) {
+    try {
+      res.write(`data: ${JSON.stringify({ done: true, interrupted: true })}\n\n`);
+    } catch (e) {}
+  } finally {
+    req.off('close', onClose);
+    try { res.end(); } catch (e) {}
+  }
+}
+
+app.post('/api/ai/chat/stream', aiChatRateLimiter, handleZyroAIChatStreamRequest);
 
 // =====================================================
 // AI VOICE-TO-TEXT TRANSCRIPTION (GROQ WHISPER-LARGE-V3-TURBO + GEMINI AUDIO)
 // =====================================================
 
-app.post('/api/ai/transcribe', async (req, res) => {
+app.post('/api/ai/transcribe', aiTranscribeRateLimiter, async (req, res) => {
   try {
     const rawAudio = cleanText(req.body?.audioBase64 || req.body?.audio || '', 8000000);
     if (!rawAudio) {
@@ -3386,8 +4043,8 @@ app.post('/api/ai/transcribe', async (req, res) => {
       }
     }
 
-    // If local server has no keys, proxy to Vercel Cloud gateway
-    if (!groqKey && !geminiKey) {
+    // If local server has no keys (never self-call on Vercel!), proxy to Vercel Cloud gateway
+    if (!process.env.VERCEL && !groqKey && !geminiKey) {
       try {
         const vRes = await fetchWithTimeout(
           'https://upcomedyhub.vercel.app/api/ai/transcribe',
@@ -3576,8 +4233,8 @@ async function handleMultiAgentImageRequest(req, res) {
   });
 }
 
-app.get('/api/ai/image', handleMultiAgentImageRequest);
-app.post('/api/ai/image', handleMultiAgentImageRequest);
+app.get('/api/ai/image', aiImageRateLimiter, handleMultiAgentImageRequest);
+app.post('/api/ai/image', aiImageRateLimiter, handleMultiAgentImageRequest);
 
 // =====================================================
 // APP CONFIG
@@ -3906,7 +4563,13 @@ app.get('/api/youtube/reels', async (req, res) => {
 // VIDEO UPLOAD ENDPOINT (YouTube/Instagram Workflow)
 // =====================================================
 
-app.post('/api/upload/video', (req, res) => {
+app.post('/api/upload/video', videoUploadRateLimiter, (req, res) => {
+  if (process.env.VERCEL) {
+    return res.status(501).json({
+      success: false,
+      error: 'Direct serverless disk upload is not supported on Vercel. Please use direct cloud storage (Firebase Storage / Cloudflare R2 / Cloudinary).'
+    });
+  }
   videoUpload.single('video')(req, res, (err) => {
     if (err) {
       console.error('Video upload multer error:', err);
@@ -4045,12 +4708,17 @@ app.get('/api/ai/gemini-diag', async (req, res) => {
     groq: groqDiag,
     factCacheCount: Object.keys(zyroBrainStore.factCache || {}).length,
     verifiedFactsCount: (zyroBrainStore.verifiedFacts || []).length,
-    feedbackCount: (zyroBrainStore.feedbackLog || []).length
+    feedbackCount: (zyroBrainStore.feedbackLog || []).length,
+    brainStoreBackend: getBrainStoreBackend(),
+    brainStorePersistent: ['firestore', 'upstash_redis'].includes(getBrainStoreBackend()),
+    rateLimiterBackend: getRateLimiterBackend(),
+    adminKeyProtectionActive: Boolean(String(process.env.ZYRO_ADMIN_API_KEY || '').trim())
   });
 });
 
 // Phase 2: User Feedback (Thumbs Up / Down + Correction Learning Loop)
-app.post('/api/ai/feedback', (req, res) => {
+app.post('/api/ai/feedback', aiFeedbackRateLimiter, async (req, res) => {
+  await ensureZyroBrainLoaded();
   const body = req.body || {};
   const rating = body.rating === 'like' ? 'like' : 'dislike';
   const prompt = cleanText(body.prompt || '', 1200);
@@ -4079,21 +4747,30 @@ app.post('/api/ai/feedback', (req, res) => {
       origin: 'user_correction'
     });
   }
-  saveZyroBrainStore();
-  return res.json({ success: true, saved: entry });
+  await saveZyroBrainStore({ awaitRemote: true });
+  return res.json({
+    success: true,
+    saved: entry,
+    brainStoreBackend: getBrainStoreBackend()
+  });
 });
 
 // Phase 2: Verified Facts & Learning Knowledge Bank API
-app.get('/api/ai/facts', (req, res) => {
+app.get('/api/ai/facts', aiFactsReadRateLimiter, async (req, res) => {
+  await ensureZyroBrainLoaded();
+  const backend = getBrainStoreBackend();
   return res.json({
     success: true,
+    brainStoreBackend: backend,
+    persistent: backend === 'firestore' || backend === 'upstash_redis',
     verifiedFacts: zyroBrainStore.verifiedFacts || [],
     factCacheCount: Object.keys(zyroBrainStore.factCache || {}).length,
     recentFeedback: (zyroBrainStore.feedbackLog || []).slice(-30).reverse()
   });
 });
 
-app.post('/api/ai/facts', (req, res) => {
+app.post('/api/ai/facts', aiFactsWriteRateLimiter, requireAdminKeyIfConfigured, async (req, res) => {
+  await ensureZyroBrainLoaded();
   const body = req.body || {};
   const fact = cleanText(body.fact || '', 1200);
   const topic = cleanText(body.topic || fact.slice(0, 80), 120);
@@ -4111,19 +4788,24 @@ app.post('/api/ai/facts', (req, res) => {
     keywords,
     sourceUrl: /^https?:\/\//i.test(sourceUrl) ? sourceUrl : '',
     updatedAt: new Date().toISOString(),
-    origin: 'admin_verified'
+    origin: String(process.env.ZYRO_ADMIN_API_KEY || '').trim() ? 'admin_verified' : 'user_verified'
   };
   zyroBrainStore.verifiedFacts.push(entry);
-  saveZyroBrainStore();
-  return res.json({ success: true, fact: entry });
+  await saveZyroBrainStore({ awaitRemote: true });
+  return res.json({ success: true, fact: entry, brainStoreBackend: getBrainStoreBackend() });
 });
 
-app.delete('/api/ai/facts/:id', (req, res) => {
+app.delete('/api/ai/facts/:id', aiFactsWriteRateLimiter, requireAdminKeyIfConfigured, async (req, res) => {
+  await ensureZyroBrainLoaded();
   const id = cleanText(req.params.id || '', 80);
   const before = zyroBrainStore.verifiedFacts.length;
   zyroBrainStore.verifiedFacts = zyroBrainStore.verifiedFacts.filter(f => f.id !== id);
-  saveZyroBrainStore();
-  return res.json({ success: true, removed: before - zyroBrainStore.verifiedFacts.length });
+  await saveZyroBrainStore({ awaitRemote: true });
+  return res.json({
+    success: true,
+    removed: before - zyroBrainStore.verifiedFacts.length,
+    brainStoreBackend: getBrainStoreBackend()
+  });
 });
 
 // =====================================================

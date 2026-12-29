@@ -1642,6 +1642,78 @@ body.on-zyroai main.container{
   background:linear-gradient(180deg, transparent 0%, rgba(5, 6, 15, 0.92) 35%);
   flex-shrink:0;
 }
+.zai-style-bar{
+  max-width:720px;
+  margin:0 auto 7px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  overflow-x:auto;
+  scrollbar-width:none;
+  padding:1px 2px;
+}
+.zai-style-bar::-webkit-scrollbar{ display:none; }
+.zai-style-chip{
+  flex-shrink:0;
+  border:1px solid rgba(148, 163, 184, 0.24);
+  background:rgba(15, 23, 42, 0.72);
+  color:#cbd5e1;
+  font-size:11.5px;
+  font-weight:700;
+  padding:5px 10px;
+  border-radius:999px;
+  cursor:pointer;
+  transition:all .15s ease;
+  white-space:nowrap;
+}
+.zai-style-chip:hover{
+  border-color:rgba(56, 189, 248, 0.55);
+  color:#f8fafc;
+}
+.zai-style-chip.active{
+  border-color:#38bdf8;
+  background:linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(168, 85, 247, 0.28));
+  color:#f8fafc;
+  box-shadow:0 0 12px rgba(56, 189, 248, 0.32);
+}
+.zai-user-wrap{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:4px;
+}
+.zai-user-edit-btn{
+  background:transparent;
+  border:none;
+  color:rgba(148, 163, 184, 0.78);
+  font-size:11px;
+  font-weight:600;
+  cursor:pointer;
+  padding:2px 6px;
+  border-radius:6px;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  transition:color .15s ease, background .15s ease;
+}
+.zai-user-edit-btn:hover{
+  color:#38bdf8;
+  background:rgba(56, 189, 248, 0.12);
+}
+.zai-stream-cursor{
+  display:inline-block;
+  width:7px;
+  height:14px;
+  margin-left:3px;
+  vertical-align:middle;
+  background:#38bdf8;
+  border-radius:2px;
+  animation:zaiCursorBlink .75s infinite;
+}
+@keyframes zaiCursorBlink{
+  0%, 49%{ opacity:1; }
+  50%, 100%{ opacity:0; }
+}
 .zai-composer-box{
   max-width:720px;
   margin:0 auto;
@@ -5462,6 +5534,348 @@ img.logo-profile.zyro-header-logo {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
 }
+
+/* Reusable Zyro Confirmation Dialog */
+.zyro-confirm-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 100500;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.zyro-confirm-overlay.show {
+  display: flex;
+  animation: zyroConfirmFadeIn 0.16s ease-out;
+}
+.zyro-confirm-card {
+  width: min(380px, 100%);
+  background: linear-gradient(160deg, #101524 0%, #0b0e18 100%);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 20px;
+  padding: 22px 20px 18px;
+  color: #f3f4f6;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 28px rgba(56, 189, 248, 0.12);
+  transform-origin: center;
+  animation: zyroConfirmPopIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.zyro-confirm-card.is-danger {
+  border-color: rgba(239, 68, 68, 0.42);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), 0 0 28px rgba(239, 68, 68, 0.14);
+}
+.zyro-confirm-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  margin: 0 auto 12px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+.zyro-confirm-card.is-danger .zyro-confirm-icon {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.32);
+}
+.zyro-confirm-title {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+.zyro-confirm-msg {
+  margin: 0 0 18px;
+  text-align: center;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+.zyro-confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+.zyro-confirm-btn {
+  flex: 1;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease, filter 0.15s ease;
+  border: none;
+}
+.zyro-confirm-btn:active {
+  transform: scale(0.97);
+}
+.zyro-confirm-btn.cancel {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.zyro-confirm-btn.cancel:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+.zyro-confirm-btn.confirm {
+  background: linear-gradient(135deg, #06b6d4, #2563eb);
+  color: #ffffff;
+}
+.zyro-confirm-card.is-danger .zyro-confirm-btn.confirm {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+}
+.zyro-confirm-btn.confirm:hover {
+  filter: brightness(1.08);
+}
+@keyframes zyroConfirmFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes zyroConfirmPopIn {
+  from { opacity: 0; transform: scale(0.92) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Priority 3: AI Image Actions, My AI Creations Gallery & Daily Streak */
+.zai-img-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  max-width: 280px;
+  width: 100%;
+  margin-bottom: 10px;
+}
+.zai-img-wrap img {
+  border-radius: 16px;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+.zai-img-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 7px;
+  flex-wrap: wrap;
+}
+.zai-img-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+.zai-img-action-btn:active { transform: scale(0.96); }
+.zai-img-action-btn:hover { filter: brightness(1.12); }
+.zai-img-action-btn.wa {
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.14);
+  color: #86efac;
+}
+.zai-creations-btn {
+  margin: 0 12px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.14), rgba(6, 182, 212, 0.12));
+  color: #f3e8ff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+.zai-creations-btn:hover { filter: brightness(1.1); }
+.zai-creations-btn:active { transform: scale(0.98); }
+.zai-creations-badge {
+  background: rgba(168, 85, 247, 0.32);
+  color: #fff;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.zai-creations-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 100400;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+.zai-creations-overlay.show { display: flex; }
+.zai-creations-card {
+  width: min(720px, 100%);
+  max-height: 88vh;
+  background: #0c101d;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f8fafc;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.78);
+}
+.zai-creations-header {
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.zai-creations-body {
+  padding: 14px;
+  overflow-y: auto;
+  flex: 1;
+}
+.zai-creations-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (min-width: 640px) {
+  .zai-creations-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.zai-creation-item {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.zai-creation-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+  cursor: pointer;
+  background: #131a2d;
+}
+.zai-creation-meta {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zai-creation-title {
+  font-size: 11px;
+  color: #cbd5e1;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zai-creation-btns {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.zai-creation-mini {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding: 5px 6px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.07);
+  color: #e2e8f0;
+}
+.zai-creation-mini.wa {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: #86efac;
+}
+.zyro-streak-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+.zyro-streak-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-bottom: 8px;
+}
+.zyro-streak-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.zyro-streak-day {
+  border-radius: 10px;
+  padding: 6px 2px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.zyro-streak-day b {
+  display: block;
+  font-size: 11px;
+  color: #e2e8f0;
+  margin-top: 2px;
+}
+.zyro-streak-day.claimed {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+.zyro-streak-day.claimed b { color: #a7f3d0; }
+.zyro-streak-day.today {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #7dd3fc;
+}
+.zyro-streak-day.today b { color: #fff; }
+.zyro-token-progress-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-top: 5px;
+}
+.zyro-token-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #06b6d4, #a855f7, #fbbf24);
+  transition: width 0.28s ease;
+}
 .zyro-sheet-handle {
   width: 38px;
   height: 4px;
@@ -6661,7 +7075,7 @@ body.dark .zyro-poll-footer {
     </div>
     <div class="ig-edit-modal-body">
       <div class="edit-profile-avatar-row">
-        <img id="editProfileAvatarPreview" class="edit-profile-avatar-preview" src="IMG_20260917_172912.jpg" alt="Avatar">
+        <img id="editProfileAvatarPreview" class="edit-profile-avatar-preview" src="zyro-z-logo-192.png" alt="Avatar">
         <button type="button" class="change-photo-link" onclick="openAvatarActionSheet()">Change profile photo</button>
       </div>
 
@@ -7049,6 +7463,11 @@ body.dark .zyro-poll-footer {
         </button>
       </div>
 
+      <button type="button" class="zai-creations-btn" id="zyroAiCreationsSidebarBtn" onclick="openZyroAICreationsModal()">
+        <span>🎨 My AI Creations</span>
+        <span class="zai-creations-badge" id="zyroAiCreationsCountBadge">0</span>
+      </button>
+
       <div class="zai-sidebar-section-label">
         <span>Purani Chats</span>
         <span id="zyroAiChatsCountBadge" style="font-size:10px;opacity:0.75">0</span>
@@ -7119,6 +7538,14 @@ body.dark .zyro-poll-footer {
             <div class="zai-attach-sub">Apna sawal likho ya seedha Send dabao</div>
           </div>
           <button type="button" class="zai-attach-remove" onclick="clearPendingZyroImage()" title="Remove Photo" aria-label="Remove Photo">✕</button>
+        </div>
+        <div id="zyroAiStyleBar" class="zai-style-bar" aria-label="AI Image Style">
+          <button type="button" class="zai-style-chip active" data-style="auto" onclick="setZyroAIImageStyle('auto')">✨ Auto</button>
+          <button type="button" class="zai-style-chip" data-style="realistic" onclick="setZyroAIImageStyle('realistic')">📷 Realistic</button>
+          <button type="button" class="zai-style-chip" data-style="anime" onclick="setZyroAIImageStyle('anime')">🎨 Anime</button>
+          <button type="button" class="zai-style-chip" data-style="3d" onclick="setZyroAIImageStyle('3d')">🧊 3D</button>
+          <button type="button" class="zai-style-chip" data-style="cyberpunk" onclick="setZyroAIImageStyle('cyberpunk')">🌃 Cyberpunk</button>
+          <button type="button" class="zai-style-chip" data-style="poster" onclick="setZyroAIImageStyle('poster')">🎬 Poster</button>
         </div>
         <div class="zai-composer-box">
           <textarea id="zyroAiInput" class="zai-input" rows="1" placeholder="Ask Zyro AI anything..." oninput="autoResizeZyroInput(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendZyroAIMessage();}"></textarea>
@@ -7894,7 +8321,7 @@ body.dark .zyro-poll-footer {
         <!-- Host Podium -->
         <div class="speaker-podium-card" id="speakerPodiumHost">
           <div class="speaker-avatar-wrap speaking" id="speakerAvatarHost">
-            <img class="speaker-avatar-img user-avatar-live" src="IMG_20260917_172912.jpg" alt="Host">
+            <img class="speaker-avatar-img user-avatar-live" src="zyro-z-logo-192.png" alt="Host">
             <span class="speaker-role-pill host">👑 Host</span>
           </div>
           <div class="speaker-name">Cobra The God</div>
@@ -8082,9 +8509,41 @@ body.dark .zyro-poll-footer {
         <div style="font-size:12px;color:#10b981">● Virtual SuperChat &amp; Gifting Active</div>
       </div>
 
+      <div class="zyro-streak-card" id="zyroStreakCard">
+        <div class="zyro-streak-head">
+          <span id="zyroStreakTitle">🔥 0 Day Login Streak</span>
+          <span id="zyroStreakStatusBadge" style="color:#38bdf8;font-size:11px">Ready</span>
+        </div>
+        <div class="zyro-streak-strip" id="zyroStreakStrip"></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1">
+          <span>Extra AI Image Unlock (500 Coins)</span>
+          <b id="zyroTokenImageProgressText" style="color:#fbbf24">250 / 500</b>
+        </div>
+        <div class="zyro-token-progress-bar">
+          <div class="zyro-token-progress-fill" id="zyroTokenImageProgressFill" style="width:50%"></div>
+        </div>
+      </div>
+
+      <div style="background:linear-gradient(135deg,rgba(56,189,248,0.10),rgba(168,85,247,0.12));border:1px solid rgba(56,189,248,0.32);border-radius:16px;padding:13px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:13px;font-weight:800;color:#f8fafc">🤝 Invite Friends (+200 Coins)</span>
+          <span id="zyroRefStatusBadge" style="font-size:10.5px;font-weight:700;color:#38bdf8">Ready</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:9px">
+          <div id="zyroRefCodeValue" style="flex:1;background:rgba(15,23,42,0.85);border:1px dashed rgba(56,189,248,0.45);color:#7dd3fc;font-weight:900;font-size:13px;letter-spacing:0.06em;padding:8px 10px;border-radius:10px;text-align:center">ZYRO-GUEST</div>
+          <button type="button" onclick="copyZyroReferralLink()" style="background:rgba(56,189,248,0.2);border:1px solid rgba(56,189,248,0.45);color:#e0f2fe;padding:8px 10px;border-radius:10px;font-size:11.5px;font-weight:800;cursor:pointer">📋 Copy</button>
+          <button type="button" onclick="shareZyroReferralWhatsApp()" style="background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.45);color:#d1fae5;padding:8px 10px;border-radius:10px;font-size:11.5px;font-weight:800;cursor:pointer">📲 Share</button>
+        </div>
+        <div id="zyroRefApplyRow" style="display:flex;align-items:center;gap:6px">
+          <input type="text" id="zyroRefCodeInput" maxlength="20" placeholder="Friend ka code (ZYRO-XXXXXX)" style="flex:1;min-width:0;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.3);color:#fff;font-size:12px;padding:8px 10px;border-radius:10px;outline:none;text-transform:uppercase">
+          <button type="button" id="zyroRefApplyBtn" onclick="applyZyroReferralCode()" style="background:linear-gradient(135deg,#06b6d4,#8b5cf6);border:none;color:#fff;padding:8px 12px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">Apply</button>
+        </div>
+        <div id="zyroRefStatusText" style="font-size:11px;color:#cbd5e1;margin-top:7px;line-height:1.35">Friend ko invite link bhejo — dono ko +200 Coins milenge! 🎉</div>
+      </div>
+
       <div style="display:flex;flex-direction:column;gap:10px">
-        <button type="button" class="btn" onclick="claimDailyCoinBonus()" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:12px;border-radius:14px;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
-          <span>🎁</span> <span>Claim Daily Bonus (+100 Coins)</span>
+        <button type="button" class="btn" id="walletDailyClaimBtn" onclick="claimDailyCoinBonus()" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:12px;border-radius:14px;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
+          <span>🎁</span> <span>Claim Day 1 Bonus (+25 Coins)</span>
         </button>
         <button type="button" onclick="closeCoinWallet();openGiftSheet('Cobra The God','wallet')" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;padding:12px;border-radius:14px;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
           <span>🎁</span> <span>Send Gift to Creator</span>
@@ -8190,7 +8649,7 @@ body.dark .zyro-poll-footer {
       <!-- Authentic Instagram Account & Logout Section -->
       <div class="settings-auth-section">
         <div class="settings-user-card" id="settingsUserCard">
-          <img id="settingsUserAvatar" src="IMG_20261002_053016.png" class="settings-user-avatar" alt="Avatar">
+          <img id="settingsUserAvatar" src="zyro-z-logo-192.png" class="settings-user-avatar" alt="Avatar">
           <div class="settings-user-info">
             <div class="settings-user-name" id="settingsUserName">User</div>
             <div class="settings-user-handle" id="settingsUserHandle">@user</div>
@@ -8937,7 +9396,7 @@ body.dark .zyro-poll-footer {
   <!-- Top Viewer Bar -->
   <div style="position:absolute;top:0;left:0;right:0;padding:16px;display:flex;align-items:center;justify-content:space-between;z-index:12;background:linear-gradient(180deg,rgba(0,0,0,0.85),transparent)">
     <div style="display:flex;align-items:center;gap:10px">
-      <img id="liveAudienceHostPhoto" src="icon.svg" style="width:34px;height:34px;border-radius:50%;border:2px solid #ff1744;object-fit:cover" alt="Host">
+      <img id="liveAudienceHostPhoto" src="zyro-z-logo-192.png" style="width:34px;height:34px;border-radius:50%;border:2px solid #ff1744;object-fit:cover" alt="Host">
       <div>
         <div id="liveAudienceHostName" style="color:#fff;font-weight:800;font-size:13px">Host</div>
         <div style="display:flex;align-items:center;gap:6px">
@@ -9315,6 +9774,31 @@ body.dark .zyro-poll-footer {
   </div>
 </div>
 
+<!-- Reusable Zyro Play Confirmation Dialog -->
+<div class="zyro-confirm-overlay" id="zyroConfirmModal" role="dialog" aria-modal="true" aria-labelledby="zyroConfirmTitle" aria-describedby="zyroConfirmMessage">
+  <div class="zyro-confirm-card is-danger" id="zyroConfirmCard">
+    <div class="zyro-confirm-icon" id="zyroConfirmIcon" aria-hidden="true">🗑️</div>
+    <h3 class="zyro-confirm-title" id="zyroConfirmTitle">Confirm Action</h3>
+    <p class="zyro-confirm-msg" id="zyroConfirmMessage">Kya aap sure hain?</p>
+    <input type="text" id="zyroConfirmPromptInput" autocomplete="off" style="display:none;width:100%;box-sizing:border-box;padding:11px 13px;border-radius:11px;border:1px solid rgba(56,189,248,0.4);background:#151c2e;color:#fff;font-size:13.5px;outline:none;margin-bottom:14px">
+    <div class="zyro-confirm-actions">
+      <button type="button" class="zyro-confirm-btn cancel" id="zyroConfirmCancelBtn">Cancel</button>
+      <button type="button" class="zyro-confirm-btn confirm" id="zyroConfirmOkBtn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- My AI Creations Gallery Modal -->
+<div class="zai-creations-overlay" id="zyroAiCreationsModal" role="dialog" aria-modal="true" aria-label="My AI Creations" onclick="if(event.target===this)closeZyroAICreationsModal()">
+  <div class="zai-creations-card">
+    <div class="zai-creations-header">
+      <h3 style="margin:0;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px"><span>🎨</span> <span>My AI Creations</span></h3>
+      <button type="button" onclick="closeZyroAICreationsModal()" style="background:rgba(255,255,255,0.08);border:none;color:#cbd5e1;width:32px;height:32px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center" aria-label="Close"><svg class="ve-ico"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="zai-creations-body" id="zyroAiCreationsBody"></div>
+  </div>
+</div>
+
 <!-- Instagram Share Profile Card Modal (QR & Link) -->
 <div class="ig-sheet-overlay" id="shareProfileCardModal" style="align-items:center" onclick="if(event.target===this)closeShareProfileCard()">
   <div style="max-width:380px;width:92%;background:#111;border-radius:24px;overflow:hidden;position:relative;padding:16px;box-shadow:0 24px 70px rgba(0,0,0,.6)">
@@ -9605,7 +10089,7 @@ body.dark .zyro-poll-footer {
   <button type="button" data-tab="reels" class="nav-reels-btn"><span class="icon nav-reels-icon"><svg class="ico nav-reels-svg"><use id="navReelsIconUse" href="#i-reels-clapper"></use></svg></span><span class="nav-reels-label">Reels</span></button>
   <button type="button" id="createUploadBtn" class="nav-create-btn" aria-label="Create"><span class="nav-create-pill"><svg class="nav-create-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="nav-create-label">Create</span></button>
   <button type="button" id="zyroAiNavBtn" data-tab="zyroai" class="nav-ai-btn"><span class="icon"><svg class="ico nav-ai-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/></svg></span><span>Zyro AI</span></button>
-  <button type="button" data-tab="profile"><span class="icon"><span class="nav-profile-avatar-wrap"><img id="navProfileAvatar" class="nav-profile-avatar user-avatar-live" src="IMG_20260917_172912.jpg" alt="Profile" onerror="this.onerror=null;this.src=typeof DEFAULT_USER_AVATAR!=='undefined'?DEFAULT_USER_AVATAR:'data:image/svg+xml;utf8,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;rect width=%22100%22 height=%22100%22 rx=%2250%22 fill=%22%2327272a%22/&gt;&lt;circle cx=%2250%22 cy=%2238%22 r=%2218%22 fill=%22%23a1a1aa%22/&gt;&lt;path d=%22M20 86c0-17 13-28 30-28s30 11 30 28%22 fill=%22%23a1a1aa%22/&gt;&lt;/svg&gt;'"/></span></span><span>Profile</span></button>
+  <button type="button" data-tab="profile"><span class="icon"><span class="nav-profile-avatar-wrap"><img id="navProfileAvatar" class="nav-profile-avatar user-avatar-live" src="zyro-z-logo-192.png" alt="Profile" onerror="this.onerror=null;this.src=typeof DEFAULT_USER_AVATAR!=='undefined'?DEFAULT_USER_AVATAR:'data:image/svg+xml;utf8,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;rect width=%22100%22 height=%22100%22 rx=%2250%22 fill=%22%2327272a%22/&gt;&lt;circle cx=%2250%22 cy=%2238%22 r=%2218%22 fill=%22%23a1a1aa%22/&gt;&lt;path d=%22M20 86c0-17 13-28 30-28s30 11 30 28%22 fill=%22%23a1a1aa%22/&gt;&lt;/svg&gt;'"/></span></span><span>Profile</span></button>
   <button type="button" data-tab="admin" id="adminTabBtn" style="display:none"><span class="icon"><svg class="ico"><use href="#i-settings"></use></svg></span><span>Admin</span></button>
 </nav>
 
@@ -9835,7 +10319,7 @@ body.dark .zyro-poll-footer {
     <!-- Top Header -->
     <div class="story-viewer-top">
       <div class="story-viewer-user">
-        <img id="storyViewerAvatar" class="story-viewer-avatar" src="IMG_20260917_172912.jpg" alt="User">
+        <img id="storyViewerAvatar" class="story-viewer-avatar" src="zyro-z-logo-192.png" alt="User">
         <div>
           <div style="display:flex;align-items:center;gap:4px">
             <span id="storyViewerUsername" class="story-viewer-name">User</span>
@@ -9889,7 +10373,7 @@ body.dark .zyro-poll-footer {
   <div class="incoming-call-card">
     <div class="incoming-avatar-wrap">
       <div class="call-pulse-ring"></div>
-      <img id="incomingCallerPhoto" class="incoming-avatar" src="IMG_20260917_172912.jpg" alt="Caller">
+      <img id="incomingCallerPhoto" class="incoming-avatar" src="zyro-z-logo-192.png" alt="Caller">
     </div>
     <h3 id="incomingCallerName" style="font-size:20px;margin-bottom:4px;color:#fff">User</h3>
     <p id="incomingCallType" style="color:#22c55e;font-weight:700;font-size:14px;margin-bottom:24px">📞 Incoming Audio Call...</p>
@@ -9914,7 +10398,7 @@ body.dark .zyro-poll-footer {
     <div id="aiVideoAvatarStage" style="display:none;position:absolute;inset:0;background:linear-gradient(135deg,#1a0b0d,#3a0f12 35%,#7a1620 65%,#e63946);flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px">
       <div style="position:relative;width:130px;height:130px;margin-bottom:16px">
         <div class="call-pulse-ring" style="border-color:#ffd166"></div>
-        <img src="IMG_20260917_172912.jpg" id="aiVideoAvatarImg" style="width:100%;height:100%;border-radius:50%;object-fit:cover;box-shadow:0 0 30px rgba(255,209,102,.5);border:3px solid #fff">
+        <img src="zyro-z-logo-192.png" id="aiVideoAvatarImg" style="width:100%;height:100%;border-radius:50%;object-fit:cover;box-shadow:0 0 30px rgba(255,209,102,.5);border:3px solid #fff">
       </div>
       <h2 style="font-size:24px;font-weight:900;color:#fff;margin-bottom:6px">Zyro AI Assistant 🤖</h2>
       <p style="color:#ffd166;font-size:14px;font-weight:700">Desi Video Call Mode Live 🔥</p>
@@ -9934,7 +10418,7 @@ body.dark .zyro-poll-footer {
   <div class="call-audio-stage" id="callAudioStage">
     <div class="audio-call-avatar-wrap">
       <div class="call-pulse-ring"></div>
-      <img id="activeCallAvatar" class="audio-call-avatar" src="IMG_20260917_172912.jpg" alt="Avatar">
+      <img id="activeCallAvatar" class="audio-call-avatar" src="zyro-z-logo-192.png" alt="Avatar">
     </div>
     
     <div class="call-sound-wave" id="callSoundWave">
@@ -10243,20 +10727,47 @@ async function uploadVideoToCloudinary(fileOrBlob, opts) {
     console.warn("Cloudinary video/upload notice:", e);
   }
 
-  // 2. If video/upload failed or preset rejected format, fallback to raw/upload (works universally)
+  // 2. If video/upload failed or preset rejected format, fallback to auto/upload then raw/upload (works universally on cloud)
   if (!secureUrl) {
-    const formRaw = new FormData();
-    formRaw.append("file", fileOrBlob);
-    formRaw.append("upload_preset", CLOUDINARY_CONFIG.uploadPreset);
-    if (folder) formRaw.append("folder", folder);
-    const endpointRaw = "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CONFIG.cloudName + "/raw/upload";
-    const resRaw = await fetch(endpointRaw, { method: "POST", body: formRaw });
-    const dataRaw = await resRaw.json().catch(() => ({}));
-    if (resRaw.ok && dataRaw.secure_url) {
-      secureUrl = dataRaw.secure_url;
-      publicId = dataRaw.public_id || "";
-    } else {
-      // 3. Fallback to server endpoint (/api/upload/video)
+    for (const resourceType of ["auto", "raw"]) {
+      try {
+        const formAlt = new FormData();
+        formAlt.append("file", fileOrBlob);
+        formAlt.append("upload_preset", CLOUDINARY_CONFIG.uploadPreset);
+        if (folder) formAlt.append("folder", folder);
+        const endpointAlt = "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CONFIG.cloudName + "/" + resourceType + "/upload";
+        const resAlt = await fetch(endpointAlt, { method: "POST", body: formAlt });
+        const dataAlt = await resAlt.json().catch(() => ({}));
+        if (resAlt.ok && dataAlt.secure_url) {
+          secureUrl = dataAlt.secure_url;
+          publicId = dataAlt.public_id || "";
+          if (dataAlt.duration) duration = dataAlt.duration;
+          break;
+        }
+      } catch (altErr) {
+        console.warn("Cloudinary " + resourceType + "/upload notice:", altErr);
+      }
+    }
+  }
+
+  // 3. Direct Firebase Storage fallback (Vercel-safe, if SDK loaded & signed in)
+  if (!secureUrl && typeof firebase !== "undefined" && typeof firebase.storage === "function" && typeof currentUser !== "undefined" && currentUser && currentUser.uid) {
+    try {
+      const extMatch = (fileOrBlob && fileOrBlob.name && fileOrBlob.name.match(/\.([a-z0-9]{2,5})$/i));
+      const ext = extMatch ? extMatch[1].toLowerCase() : "mp4";
+      const storagePath = (folder || "upcomedyhub/reels") + "/" + currentUser.uid + "_" + Date.now() + "." + ext;
+      const snap = await firebase.storage().ref().child(storagePath).put(fileOrBlob);
+      secureUrl = await snap.ref.getDownloadURL();
+      publicId = storagePath;
+    } catch (fbErr) {
+      console.warn("Firebase Storage video fallback notice:", fbErr);
+    }
+  }
+
+  // 4. Local server fallback ONLY when not hosted on static GitHub Pages / Vercel serverless
+  if (!secureUrl) {
+    const isStaticOrVercel = /(?:github\.io|vercel\.app)$/i.test(location.hostname || "");
+    if (!isStaticOrVercel) {
       try {
         const serverForm = new FormData();
         serverForm.append("video", fileOrBlob);
@@ -10270,10 +10781,9 @@ async function uploadVideoToCloudinary(fileOrBlob, opts) {
       } catch(sErr) {
         console.warn("Backend video upload fallback notice:", sErr);
       }
-      if (!secureUrl) {
-        const errM = (dataRaw && dataRaw.error && dataRaw.error.message) || ("HTTP " + resRaw.status);
-        throw new Error("Video upload failed: " + errM);
-      }
+    }
+    if (!secureUrl) {
+      throw new Error("Cloud video upload failed. Kripya MP4 format (100MB ke andar) aur network check karein.");
     }
   }
 
@@ -10865,7 +11375,7 @@ async function loadPendingVerificationRequests(){
         <div class="admin-item" style="flex-direction:column;align-items:flex-start;gap:6px">
           <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
             <div style="display:flex;align-items:center;gap:8px">
-              <img src="${escapeAttr(d.userPhoto || '')}" style="width:30px;height:30px;border-radius:50%;object-fit:cover" onerror="this.src='icon.svg'">
+              <img src="${escapeAttr(d.userPhoto || '')}" style="width:30px;height:30px;border-radius:50%;object-fit:cover" onerror="this.src='zyro-z-logo-192.png'">
               <div>
                 <strong>${escapeHtml(d.userName || 'User')}</strong>
                 <small style="color:#888">(@${escapeHtml(d.username || 'creator')})</small>
@@ -11317,7 +11827,7 @@ async function openLiveBroadcastModal(isAdmin){
       await db.collection("active_live_streams").doc(currentUser.uid).set({
         hostUid: currentUser.uid,
         hostName: currentUser.displayName || "Zyro Play Creator",
-        hostPhoto: currentProfilePhotoURL || currentUser.photoURL || "icon.svg",
+        hostPhoto: currentProfilePhotoURL || currentUser.photoURL || "zyro-z-logo-192.png",
         isAdmin: !!isAdmin,
         viewersCount: 1,
         startedAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -11349,7 +11859,15 @@ async function openLiveBroadcastModal(isAdmin){
 window.openLiveBroadcastModal = openLiveBroadcastModal;
 
 async function confirmEndLiveStream(){
-  if(confirm("Kya aap sach me Live Stream end karna chahte hain?")){
+  const ok = await zyroConfirmDialog({
+    icon: "📡",
+    title: "End Live Stream?",
+    message: "Kya aap sach me Live Stream end karna chahte hain?",
+    confirmText: "End Live",
+    cancelText: "Keep Going",
+    danger: true
+  });
+  if(ok){
     if(liveDurationTimerInterval) clearInterval(liveDurationTimerInterval);
     if(liveLocalAudioTrack){ liveLocalAudioTrack.close(); liveLocalAudioTrack = null; }
     if(liveLocalVideoTrack){ liveLocalVideoTrack.close(); liveLocalVideoTrack = null; }
@@ -11820,7 +12338,7 @@ async function loadProfileIdentity(){
       };
     }
     cachedCurrentUserProfile = guestData;
-    currentProfilePhotoURL = guestData.photoURL || "IMG_20260917_172912.jpg";
+    currentProfilePhotoURL = guestData.photoURL || "zyro-z-logo-192.png";
     updateUIProfileIdentity(guestData);
     return guestData;
   }
@@ -11937,7 +12455,7 @@ async function loadProfileIdentity(){
 
 function updateUIProfileIdentity(data){
   if(!data) return;
-  const photo = data.photoURL || currentProfilePhotoURL || "IMG_20260917_172912.jpg";
+  const photo = data.photoURL || currentProfilePhotoURL || "zyro-z-logo-192.png";
   const allAvatarEls = document.querySelectorAll("#userPhoto, #navProfileAvatar, #myStoryTrayAvatar, #funPlayerAvatar, #editProfileAvatarPreview, #shareQrAvatar, #photoViewerImg, .user-avatar-live, #chatAvatarBtn img, .profile-avatar-img, .ig-avatar, .header-avatar");
   allAvatarEls.forEach(function(el){ try { if(photo) el.src = photo; } catch(e){} });
 
@@ -12015,7 +12533,7 @@ async function saveProfileIdentity(){
         category: newCategory,
         bio: newBio,
         websiteLink: newLink,
-        photoURL: currentProfilePhotoURL || "IMG_20260917_172912.jpg"
+        photoURL: currentProfilePhotoURL || "zyro-z-logo-192.png"
       };
       localStorage.setItem("zyro_guest_profile", JSON.stringify(guestProfile));
       cachedCurrentUserProfile = guestProfile;
@@ -12604,9 +13122,9 @@ function renderCurrentUserPlaylistsGrid(){
   if(!playlists.length){
     // Starter entertainment playlists
     playlists = [
-      { id: "pl_favorites", title: "😂 Comedy Favorites", count: 8, cover: "IMG_20260917_172912.jpg" },
-      { id: "pl_memes", title: "🔥 Viral Memes & Shorts", count: 14, cover: "IMG_20260917_172912.jpg" },
-      { id: "pl_standup", title: "🎭 Standup Specials", count: 6, cover: "IMG_20260917_172912.jpg" }
+      { id: "pl_favorites", title: "😂 Comedy Favorites", count: 8, cover: "zyro-z-logo-192.png" },
+      { id: "pl_memes", title: "🔥 Viral Memes & Shorts", count: 14, cover: "zyro-z-logo-192.png" },
+      { id: "pl_standup", title: "🎭 Standup Specials", count: 6, cover: "zyro-z-logo-192.png" }
     ];
   }
 
@@ -12687,7 +13205,7 @@ function openPhotoViewer(){
   const modal = document.getElementById("photoViewerModal");
   const img = document.getElementById("photoViewerImg");
   const title = document.getElementById("photoViewerTitle");
-  const photoSrc = currentProfilePhotoURL || (currentUser ? currentUser.photoURL : "") || "IMG_20260917_172912.jpg";
+  const photoSrc = currentProfilePhotoURL || (currentUser ? currentUser.photoURL : "") || "zyro-z-logo-192.png";
   if(img) img.src = photoSrc;
   if(title && currentUser) title.textContent = "@" + (currentUser.displayName || "user");
   if(modal) modal.classList.add("show");
@@ -12706,7 +13224,15 @@ async function confirmRemovePhoto(){
     showToast("🔐 Pehle login karein");
     return;
   }
-  if(confirm("Remove current profile picture?")){
+  const ok = await zyroConfirmDialog({
+    icon: "🖼️",
+    title: "Remove Profile Photo?",
+    message: "Kya aap apni current profile picture hatana chahte hain?",
+    confirmText: "Remove",
+    cancelText: "Cancel",
+    danger: true
+  });
+  if(ok){
     await removeProfilePhoto();
   }
 }
@@ -13380,9 +13906,17 @@ function handleVeVisibilityChange(isPublic) {
 }
 window.handleVeVisibilityChange = handleVeVisibilityChange;
 
-function confirmCloseVideoEditor() {
+async function confirmCloseVideoEditor() {
   if (isVeUploading) {
-    if (!confirm("Video upload ho rahi hai. Kya aap cancel karna chahte hain?")) return;
+    const ok = await zyroConfirmDialog({
+      icon: "⏳",
+      title: "Cancel Video Upload?",
+      message: "Video upload ho rahi hai. Kya aap sach me cancel karna chahte hain?",
+      confirmText: "Cancel Upload",
+      cancelText: "Continue",
+      danger: true
+    });
+    if (!ok) return;
   }
   closeVideoEditorModal();
 }
@@ -13426,6 +13960,17 @@ async function startVideoPublishWorkflow() {
   const publishBtn = document.getElementById("vePublishBtn");
   const topShareBtn = document.getElementById("veTopShareBtn");
 
+  // Pre-validate size & type before locking UI or wasting mobile data
+  const MAX_CLOUD_VIDEO_MB = 100;
+  if (currentVeFile && currentVeFile.size > MAX_CLOUD_VIDEO_MB * 1024 * 1024) {
+    showToast("⚠️ Video size " + MAX_CLOUD_VIDEO_MB + "MB se kam rakhein (Direct Cloud Upload limit).");
+    return;
+  }
+  if (currentVeFile && currentVeFile.type && !/^video\//i.test(currentVeFile.type)) {
+    showToast("⚠️ Sirf valid video file (MP4, WebM, MOV) select karein.");
+    return;
+  }
+
   isVeUploading = true;
   if (progressCard) progressCard.style.display = "block";
   if (publishBtn) { publishBtn.disabled = true; publishBtn.textContent = "⏳ Uploading..."; }
@@ -13437,94 +13982,104 @@ async function startVideoPublishWorkflow() {
     if (statusText) statusText.textContent = msg;
   }
 
-  setProgress(5, "⏳ Preparing video file...");
+  setProgress(5, "⏳ Preparing direct cloud upload...");
+
+  const uploadViaXhr = (url, form, basePct, spanPct, labelPrefix) => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.upload.onprogress = function(e) {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * spanPct) + basePct;
+        setProgress(pct, labelPrefix + pct + "%");
+      }
+    };
+    xhr.onload = function() {
+      try {
+        const resp = JSON.parse(xhr.responseText || "{}");
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const outUrl = resp.secure_url || resp.videoUrl || resp.url;
+          if (outUrl) resolve(outUrl);
+          else reject(new Error(resp.error?.message || "No URL in response"));
+        } else {
+          reject(new Error(resp.error?.message || resp.error || ("HTTP " + xhr.status)));
+        }
+      } catch(err) {
+        reject(err);
+      }
+    };
+    xhr.onerror = function() { reject(new Error("Network connection error")); };
+    xhr.ontimeout = function() { reject(new Error("Upload timed out")); };
+    xhr.timeout = 180000;
+    xhr.open("POST", url);
+    xhr.send(form);
+  });
 
   try {
     let uploadedVideoUrl = "";
     let uploadedThumbnailUrl = "";
+    const targetFolder = currentVeCategory === "reel" ? "upcomedyhub/reels" : "upcomedyhub/videos";
+    const isStaticOrVercel = /(?:github\.io|vercel\.app)$/i.test(location.hostname || "");
 
-    // 1. Progress-tracked Upload: Try Cloudinary first, fallback to Backend /api/upload/video
-    try {
-      uploadedVideoUrl = await new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        const form = new FormData();
-
-        if (typeof isCloudinaryConfigured === "function" && isCloudinaryConfigured()) {
-          form.append("file", currentVeFile);
-          form.append("upload_preset", CLOUDINARY_CONFIG.uploadPreset);
-          form.append("folder", currentVeCategory === "reel" ? "upcomedyhub/reels" : "upcomedyhub/videos");
-          xhr.open("POST", "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CONFIG.cloudName + "/video/upload");
-        } else {
-          form.append("video", currentVeFile);
-          form.append("title", title);
-          form.append("description", description);
-          form.append("category", currentVeCategory);
-          form.append("isPublic", String(currentVeIsPublic));
-          form.append("trimStart", String(veTrimStart));
-          form.append("trimEnd", String(veTrimEnd));
-          xhr.open("POST", "/api/upload/video");
+    // 1. Direct Cloud Upload: Cloudinary /video/upload -> /auto/upload (no Vercel disk!)
+    if (typeof isCloudinaryConfigured === "function" && isCloudinaryConfigured()) {
+      for (const resType of ["video", "auto"]) {
+        try {
+          const cloudForm = new FormData();
+          cloudForm.append("file", currentVeFile);
+          cloudForm.append("upload_preset", CLOUDINARY_CONFIG.uploadPreset);
+          cloudForm.append("folder", targetFolder);
+          const ep = "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CONFIG.cloudName + "/" + resType + "/upload";
+          uploadedVideoUrl = await uploadViaXhr(ep, cloudForm, 5, 75, resType === "video" ? "🚀 Cloud Upload: " : "🔄 Cloud Retry: ");
+          if (uploadedVideoUrl) break;
+        } catch (cloudErr) {
+          console.warn("Direct Cloudinary " + resType + " upload notice:", cloudErr);
         }
+      }
+    }
 
-        xhr.upload.onprogress = function(e) {
-          if (e.lengthComputable) {
-            const pct = Math.round((e.loaded / e.total) * 75) + 5; // 5% to 80%
-            setProgress(pct, "🚀 Uploading: " + pct + "%");
-          }
-        };
-
-        xhr.onload = function() {
-          try {
-            const resp = JSON.parse(xhr.responseText || "{}");
-            if (xhr.status >= 200 && xhr.status < 300) {
-              const url = resp.secure_url || resp.videoUrl || resp.url;
-              if (url) resolve(url);
-              else reject(new Error(resp.error?.message || "No URL in response"));
-            } else {
-              reject(new Error(resp.error?.message || ("HTTP " + xhr.status)));
+    // 2. Optional direct Firebase Storage fallback (Vercel-safe)
+    if (!uploadedVideoUrl && typeof firebase !== "undefined" && typeof firebase.storage === "function" && typeof currentUser !== "undefined" && currentUser && currentUser.uid) {
+      try {
+        setProgress(30, "☁️ Uploading to Cloud Storage...");
+        const extMatch = (currentVeFile && currentVeFile.name && currentVeFile.name.match(/\.([a-z0-9]{2,5})$/i));
+        const ext = extMatch ? extMatch[1].toLowerCase() : "mp4";
+        const path = targetFolder + "/" + currentUser.uid + "_" + Date.now() + "." + ext;
+        const uploadTask = firebase.storage().ref().child(path).put(currentVeFile);
+        uploadedVideoUrl = await new Promise((resolve, reject) => {
+          uploadTask.on("state_changed",
+            (snap) => {
+              if (snap.totalBytes > 0) {
+                const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 50) + 30;
+                setProgress(pct, "☁️ Cloud Storage: " + pct + "%");
+              }
+            },
+            reject,
+            async () => {
+              try { resolve(await uploadTask.snapshot.ref.getDownloadURL()); }
+              catch (uErr) { reject(uErr); }
             }
-          } catch(err) {
-            reject(err);
-          }
-        };
+          );
+        });
+      } catch (fbErr) {
+        console.warn("Firebase Storage fallback notice:", fbErr);
+      }
+    }
 
-        xhr.onerror = function() { reject(new Error("Network connection error")); };
-        xhr.ontimeout = function() { reject(new Error("Upload timed out")); };
-        xhr.timeout = 180000;
-        xhr.send(form);
-      });
-    } catch(primaryErr) {
-      console.warn("Primary upload fallback to /api/upload/video:", primaryErr);
-      setProgress(50, "🔄 Retrying with server backend...");
+    // 3. Local Express server fallback ONLY when NOT on Vercel / GitHub Pages
+    if (!uploadedVideoUrl && !isStaticOrVercel) {
+      setProgress(50, "🔄 Retrying with local server...");
+      const localForm = new FormData();
+      localForm.append("video", currentVeFile);
+      localForm.append("title", title);
+      localForm.append("description", description);
+      localForm.append("category", currentVeCategory);
+      localForm.append("isPublic", String(currentVeIsPublic));
+      localForm.append("trimStart", String(veTrimStart));
+      localForm.append("trimEnd", String(veTrimEnd));
+      uploadedVideoUrl = await uploadViaXhr("/api/upload/video", localForm, 50, 35, "🚀 Server Upload: ");
+    }
 
-      uploadedVideoUrl = await new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        const form = new FormData();
-        form.append("video", currentVeFile);
-        form.append("title", title);
-        form.append("description", description);
-        form.append("category", currentVeCategory);
-        form.append("isPublic", String(currentVeIsPublic));
-        form.append("trimStart", String(veTrimStart));
-        form.append("trimEnd", String(veTrimEnd));
-
-        xhr.upload.onprogress = function(e) {
-          if (e.lengthComputable) {
-            const pct = Math.round((e.loaded / e.total) * 35) + 50; // 50% to 85%
-            setProgress(pct, "🚀 Uploading to server: " + pct + "%");
-          }
-        };
-
-        xhr.open("POST", "/api/upload/video");
-        xhr.onload = function() {
-          try {
-            const resp = JSON.parse(xhr.responseText || "{}");
-            if (xhr.status === 200 && resp.videoUrl) resolve(resp.videoUrl);
-            else reject(new Error(resp.error || "Server upload failed"));
-          } catch(e) { reject(e); }
-        };
-        xhr.onerror = function() { reject(new Error("Server offline")); };
-        xhr.send(form);
-      });
+    if (!uploadedVideoUrl) {
+      throw new Error("Cloud upload fail ho gaya — MP4 file (max 100MB) aur internet check karke dubara try karein.");
     }
 
     setProgress(85, "🖼️ Extracting trimmed-frame thumbnail...");
@@ -13550,7 +14105,7 @@ async function startVideoPublishWorkflow() {
     };
     const authorName = authorUser.displayName || "Zyro Play Creator";
     const authorUsername = (cachedCurrentUserProfile && cachedCurrentUserProfile.username) || "creator";
-    const authorPhoto = (typeof currentProfilePhotoURL !== "undefined" && currentProfilePhotoURL) || authorUser.photoURL || "IMG_20260917_172912.jpg";
+    const authorPhoto = (typeof currentProfilePhotoURL !== "undefined" && currentProfilePhotoURL) || authorUser.photoURL || "zyro-z-logo-192.png";
 
     const postDoc = {
       userId: authorUser.uid,
@@ -13885,7 +14440,7 @@ function openPostViewer(post){
   const deleteBtn = document.getElementById("pvDeleteBtn");
 
   if(authorName) authorName.textContent = post.authorName || post.authorUsername || "User";
-  if(authorAvatar) authorAvatar.src = post.authorPhoto || currentProfilePhotoURL || "IMG_20260917_172912.jpg";
+  if(authorAvatar) authorAvatar.src = post.authorPhoto || currentProfilePhotoURL || "zyro-z-logo-192.png";
   if(locationTime) locationTime.textContent = post.location ? ("📍 " + post.location) : "Zyro Play Community";
 
   if(post.type === "reel"){
@@ -13936,19 +14491,203 @@ function closePostViewer(){
 }
 window.closePostViewer = closePostViewer;
 
+let _zyroConfirmResolver = null;
+let _zyroConfirmKeyHandler = null;
+
+function zyroConfirmDialog(options){
+  const opts = options || {};
+  const modal = document.getElementById("zyroConfirmModal");
+  const card = document.getElementById("zyroConfirmCard");
+  const iconEl = document.getElementById("zyroConfirmIcon");
+  const titleEl = document.getElementById("zyroConfirmTitle");
+  const msgEl = document.getElementById("zyroConfirmMessage");
+  const cancelBtn = document.getElementById("zyroConfirmCancelBtn");
+  const okBtn = document.getElementById("zyroConfirmOkBtn");
+
+  if(!modal || !card || !cancelBtn || !okBtn){
+    return Promise.resolve(false);
+  }
+
+  // If a previous confirmation dialog is still pending, cancel it cleanly first
+  if(_zyroConfirmResolver){
+    const prevResolve = _zyroConfirmResolver;
+    _zyroConfirmResolver = null;
+    if(_zyroConfirmKeyHandler){
+      document.removeEventListener("keydown", _zyroConfirmKeyHandler);
+      _zyroConfirmKeyHandler = null;
+    }
+    prevResolve(false);
+  }
+
+  const promptInput = document.getElementById("zyroConfirmPromptInput");
+  if(promptInput){
+    promptInput.style.display = "none";
+    promptInput.value = "";
+    promptInput.onkeydown = null;
+  }
+
+  const isDanger = opts.danger !== false;
+  card.classList.toggle("is-danger", isDanger);
+  if(iconEl) iconEl.textContent = opts.icon || (isDanger ? "⚠️" : "ℹ️");
+  if(titleEl) titleEl.textContent = opts.title || "Confirm Action";
+  if(msgEl) msgEl.textContent = opts.message || "Kya aap ye action confirm karna chahte hain?";
+  cancelBtn.textContent = opts.cancelText || "Cancel";
+  okBtn.textContent = opts.confirmText || "Confirm";
+
+  modal.classList.add("show");
+  setTimeout(() => { try { cancelBtn.focus(); } catch(e){} }, 20);
+
+  return new Promise((resolve) => {
+    _zyroConfirmResolver = resolve;
+
+    const cleanup = (result) => {
+      modal.classList.remove("show");
+      cancelBtn.onclick = null;
+      okBtn.onclick = null;
+      modal.onclick = null;
+      if(promptInput) promptInput.onkeydown = null;
+      if(_zyroConfirmKeyHandler){
+        document.removeEventListener("keydown", _zyroConfirmKeyHandler);
+        _zyroConfirmKeyHandler = null;
+      }
+      if(_zyroConfirmResolver){
+        const done = _zyroConfirmResolver;
+        _zyroConfirmResolver = null;
+        done(result);
+      }
+    };
+
+    cancelBtn.onclick = () => cleanup(false);
+    okBtn.onclick = () => cleanup(true);
+    modal.onclick = (e) => { if(e.target === modal) cleanup(false); };
+    _zyroConfirmKeyHandler = (e) => {
+      if(e.key === "Escape"){
+        e.preventDefault();
+        cleanup(false);
+      }
+    };
+    document.addEventListener("keydown", _zyroConfirmKeyHandler);
+  });
+}
+window.zyroConfirmDialog = zyroConfirmDialog;
+
+function zyroPromptDialog(options){
+  const opts = options || {};
+  const modal = document.getElementById("zyroConfirmModal");
+  const card = document.getElementById("zyroConfirmCard");
+  const iconEl = document.getElementById("zyroConfirmIcon");
+  const titleEl = document.getElementById("zyroConfirmTitle");
+  const msgEl = document.getElementById("zyroConfirmMessage");
+  const promptInput = document.getElementById("zyroConfirmPromptInput");
+  const cancelBtn = document.getElementById("zyroConfirmCancelBtn");
+  const okBtn = document.getElementById("zyroConfirmOkBtn");
+
+  if(!modal || !card || !promptInput || !cancelBtn || !okBtn){
+    return Promise.resolve(null);
+  }
+  if(_zyroConfirmResolver){
+    const prevResolve = _zyroConfirmResolver;
+    _zyroConfirmResolver = null;
+    if(_zyroConfirmKeyHandler){
+      document.removeEventListener("keydown", _zyroConfirmKeyHandler);
+      _zyroConfirmKeyHandler = null;
+    }
+    prevResolve(null);
+  }
+
+  card.classList.toggle("is-danger", false);
+  if(iconEl) iconEl.textContent = opts.icon || "✍️";
+  if(titleEl) titleEl.textContent = opts.title || "Enter Text";
+  if(msgEl) msgEl.textContent = opts.message || "";
+  promptInput.placeholder = opts.placeholder || "";
+  promptInput.value = opts.defaultValue || "";
+  promptInput.style.display = "block";
+  cancelBtn.textContent = opts.cancelText || "Cancel";
+  okBtn.textContent = opts.confirmText || "Save";
+
+  modal.classList.add("show");
+  setTimeout(() => { try { promptInput.focus(); promptInput.select(); } catch(e){} }, 30);
+
+  return new Promise((resolve) => {
+    _zyroConfirmResolver = resolve;
+
+    const cleanup = (value) => {
+      modal.classList.remove("show");
+      promptInput.style.display = "none";
+      promptInput.onkeydown = null;
+      cancelBtn.onclick = null;
+      okBtn.onclick = null;
+      modal.onclick = null;
+      if(_zyroConfirmKeyHandler){
+        document.removeEventListener("keydown", _zyroConfirmKeyHandler);
+        _zyroConfirmKeyHandler = null;
+      }
+      if(_zyroConfirmResolver){
+        const done = _zyroConfirmResolver;
+        _zyroConfirmResolver = null;
+        done(value);
+      }
+    };
+
+    cancelBtn.onclick = () => cleanup(null);
+    okBtn.onclick = () => cleanup(promptInput.value);
+    modal.onclick = (e) => { if(e.target === modal) cleanup(null); };
+    promptInput.onkeydown = (e) => {
+      if(e.key === "Enter"){
+        e.preventDefault();
+        cleanup(promptInput.value);
+      }
+    };
+    _zyroConfirmKeyHandler = (e) => {
+      if(e.key === "Escape"){
+        e.preventDefault();
+        cleanup(null);
+      }
+    };
+    document.addEventListener("keydown", _zyroConfirmKeyHandler);
+  });
+}
+window.zyroPromptDialog = zyroPromptDialog;
+
+function openExternalSafeLink(url){
+  if(!url || !/^https?:\/\//i.test(url)) return;
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+window.openExternalSafeLink = openExternalSafeLink;
+
 async function deleteCurrentViewedPost(){
   if(!currentViewedPostData || !currentUser) return;
-  if(!confirm("Are you sure you want to delete this post?")) return;
+  const postToDelete = currentViewedPostData;
+  const confirmed = await zyroConfirmDialog({
+    icon: "🗑️",
+    title: "Delete Post?",
+    message: "Kya aap sach me ye post delete karna chahte hain? Ye permanently hat jayegi aur wapas nahi aa sakti.",
+    confirmText: "Delete Post",
+    cancelText: "Cancel",
+    danger: true
+  });
+  if(!confirmed || !postToDelete || !postToDelete.id) return;
+
+  const deleteBtn = document.getElementById("pvDeleteBtn");
+  if(deleteBtn) deleteBtn.disabled = true;
 
   try {
     if(typeof db !== "undefined" && db){
-      await db.collection("user_posts").doc(currentViewedPostData.id).delete();
+      await db.collection("user_posts").doc(postToDelete.id).delete();
     }
     showToast("🗑️ Post deleted");
     closePostViewer();
     await switchIgTab(currentIgActiveTab);
   } catch(e) {
-    showToast("❌ Delete failed: " + e.message);
+    showToast("❌ Delete failed: " + (e && e.message ? e.message : "Try again"));
+  } finally {
+    if(deleteBtn) deleteBtn.disabled = false;
   }
 }
 window.deleteCurrentViewedPost = deleteCurrentViewedPost;
@@ -14075,7 +14814,7 @@ function openShareProfileCard(){
   if(!modal) return;
 
   const uname = (cachedCurrentUserProfile && cachedCurrentUserProfile.username) || (currentUser ? currentUser.displayName : "user");
-  const avatar = currentProfilePhotoURL || (currentUser ? currentUser.photoURL : "") || "IMG_20260917_172912.jpg";
+  const avatar = currentProfilePhotoURL || (currentUser ? currentUser.photoURL : "") || "zyro-z-logo-192.png";
 
   const uEl = document.getElementById("shareQrUsername");
   const avEl = document.getElementById("shareQrAvatar");
@@ -14129,7 +14868,7 @@ function shareProfileToWhatsApp(){
   const uname = (cachedCurrentUserProfile && cachedCurrentUserProfile.username) || "user";
   const url = window.location.origin + "/?u=" + encodeURIComponent(uname);
   const text = "Follow @" + uname + " on Zyro Play! 🔥\n" + url;
-  window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(text), "_blank");
+  openExternalSafeLink("https://api.whatsapp.com/send?text=" + encodeURIComponent(text));
 }
 window.shareProfileToWhatsApp = shareProfileToWhatsApp;
 
@@ -14182,7 +14921,7 @@ async function openCreateHighlightModal(){
           mediaType: s.mediaType || "image",
           caption: s.caption || "",
           userName: s.userName || (currentUser ? currentUser.displayName : "User"),
-          userPhoto: s.userPhoto || currentProfilePhotoURL || "IMG_20260917_172912.jpg"
+          userPhoto: s.userPhoto || currentProfilePhotoURL || "zyro-z-logo-192.png"
         });
       }
     });
@@ -14206,7 +14945,7 @@ async function openCreateHighlightModal(){
             mediaType: d.mediaType || "image",
             caption: d.caption || "",
             userName: d.userName || currentUser.displayName || "User",
-            userPhoto: d.userPhoto || currentProfilePhotoURL || "IMG_20260917_172912.jpg"
+            userPhoto: d.userPhoto || currentProfilePhotoURL || "zyro-z-logo-192.png"
           });
         }
       });
@@ -14223,7 +14962,7 @@ async function openCreateHighlightModal(){
             mediaType: (d.type === "reel" || d.type === "video") ? "video" : "image",
             caption: d.caption || d.title || "",
             userName: d.authorName || currentUser.displayName || "User",
-            userPhoto: d.authorPhoto || currentProfilePhotoURL || "IMG_20260917_172912.jpg"
+            userPhoto: d.authorPhoto || currentProfilePhotoURL || "zyro-z-logo-192.png"
           });
         }
       });
@@ -14242,7 +14981,7 @@ async function openCreateHighlightModal(){
           mediaType: (p.type === "reel" || p.type === "video") ? "video" : "image",
           caption: p.caption || p.title || "",
           userName: p.authorName || (currentUser ? currentUser.displayName : "User"),
-          userPhoto: p.authorPhoto || currentProfilePhotoURL || "IMG_20260917_172912.jpg"
+          userPhoto: p.authorPhoto || currentProfilePhotoURL || "zyro-z-logo-192.png"
         });
       }
     });
@@ -14325,11 +15064,11 @@ async function saveNewHighlight(){
     cover: coverUrl,
     stories: chosenStories.length ? chosenStories : [{
       id: "hl_default_" + Date.now(),
-      mediaUrl: currentProfilePhotoURL || "IMG_20260917_172912.jpg",
+      mediaUrl: currentProfilePhotoURL || "zyro-z-logo-192.png",
       mediaType: "image",
       caption: selectedHighlightEmoji + " " + name,
       userName: (cachedCurrentUserProfile && cachedCurrentUserProfile.username) || (currentUser ? currentUser.displayName : "Creator"),
-      userPhoto: currentProfilePhotoURL || "IMG_20260917_172912.jpg"
+      userPhoto: currentProfilePhotoURL || "zyro-z-logo-192.png"
     }],
     createdAt: Date.now()
   };
@@ -14415,11 +15154,11 @@ function playStoryHighlight(idOrTitle, title){
   if(!storiesToPlay.length && found){
     storiesToPlay = [{
       id: found.id || "hl_story",
-      mediaUrl: found.cover || currentProfilePhotoURL || "IMG_20260917_172912.jpg",
+      mediaUrl: found.cover || currentProfilePhotoURL || "zyro-z-logo-192.png",
       mediaType: "image",
       caption: (found.emoji || "⭐") + " " + (found.title || title || "Highlight"),
       userName: (cachedCurrentUserProfile && cachedCurrentUserProfile.username) || (currentUser ? currentUser.displayName : "User"),
-      userPhoto: currentProfilePhotoURL || "IMG_20260917_172912.jpg"
+      userPhoto: currentProfilePhotoURL || "zyro-z-logo-192.png"
     }];
   }
 
@@ -14451,7 +15190,7 @@ function openEditProfileModal(){
   const wli = document.getElementById("websiteLinkInput"); 
   if(wli) wli.value = d.websiteLink || "";
   const prev = document.getElementById("editProfileAvatarPreview");
-  if(prev) prev.src = d.photoURL || currentProfilePhotoURL || (currentUser ? currentUser.photoURL : "") || "IMG_20260917_172912.jpg";
+  if(prev) prev.src = d.photoURL || currentProfilePhotoURL || (currentUser ? currentUser.photoURL : "") || "zyro-z-logo-192.png";
 
   modal.classList.add("show");
   document.body.classList.add("messages-open");
@@ -14500,8 +15239,8 @@ function openAddToHighlightSheet(story){
     } catch(e){}
     if(!savedHighlights.length){
       savedHighlights = [
-        { title: "Comedy", emoji: "😂", cover: "IMG_20260917_172912.jpg" },
-        { title: "Memes", emoji: "🔥", cover: "IMG_20260917_172912.jpg" }
+        { title: "Comedy", emoji: "😂", cover: "zyro-z-logo-192.png" },
+        { title: "Memes", emoji: "🔥", cover: "zyro-z-logo-192.png" }
       ];
     }
     listEl.innerHTML = savedHighlights.map((h) => {
@@ -14549,7 +15288,7 @@ function addStoryToExistingHighlight(title, emoji, coverUrl){
     savedHighlights.push({
       title: title,
       emoji: emoji || "⭐",
-      cover: coverUrl || "IMG_20260917_172912.jpg"
+      cover: coverUrl || "zyro-z-logo-192.png"
     });
   }
   try { localStorage.setItem("upch_highlights_" + uid, JSON.stringify(savedHighlights)); } catch(e){}
@@ -15116,10 +15855,10 @@ function buildUploadedReelItem(docId, data){
 
   const views = data.viewsCount || getReelViewsCount(docId);
   const viewsFormatted = formatViewsCount(views);
-  const thumb = data.thumbnail || data.videoUrl || "IMG_20261002_053016.png";
+  const thumb = data.thumbnail || data.videoUrl || "zyro-z-logo-192.png";
 
   const viewsOverlayHtml = '<div class="reel-views-overlay"><svg class="ico" style="width:11px;height:11px;fill:currentColor"><use href="#i-play"></use></svg><span class="reel-views-count-text">' + escapeHtml(viewsFormatted) + '</span></div>';
-  el.innerHTML = '<div class="channel-reel-thumb"><img src="'+escapeAttr(thumb)+'" alt="'+escapeAttr(data.title||"Reel")+'" loading="lazy" onerror="this.src=\'IMG_20261002_053016.png\'">' + viewsOverlayHtml + '<div class="video-play"><span>▶</span></div></div>';
+  el.innerHTML = '<div class="channel-reel-thumb"><img src="'+escapeAttr(thumb)+'" alt="'+escapeAttr(data.title||"Reel")+'" loading="lazy" onerror="this.src=\'zyro-z-logo-192.png\'">' + viewsOverlayHtml + '<div class="video-play"><span>▶</span></div></div>';
   return el;
 }
 window.buildUploadedReelItem = buildUploadedReelItem;
@@ -15326,7 +16065,7 @@ async function renderYouTubeHomeFeed(filterMode){
             title: d.title || d.caption || "Comedy Short 🔥",
             authorName: d.authorName || "Creator",
             authorUsername: d.authorUsername || "creator",
-            authorPhoto: d.authorPhoto || "IMG_20260917_172912.jpg",
+            authorPhoto: d.authorPhoto || "zyro-z-logo-192.png",
             userId: d.userId || "",
             viewsCount: d.viewsCount || getReelViewsCount(doc.id),
             likesCount: d.likesCount || 0,
@@ -15352,7 +16091,7 @@ async function renderYouTubeHomeFeed(filterMode){
               title: d.title || "Comedy Short",
               authorName: d.authorName || "UPComedyHub",
               authorUsername: d.authorUsername || "upcomedyhub",
-              authorPhoto: d.authorPhoto || "IMG_20260917_172912.jpg",
+              authorPhoto: d.authorPhoto || "zyro-z-logo-192.png",
               userId: d.userId || "",
               viewsCount: d.viewsCount || getReelViewsCount(key),
               likesCount: d.likesCount || 0,
@@ -15370,7 +16109,7 @@ async function renderYouTubeHomeFeed(filterMode){
               title: d.title || d.description || "Comedy Video",
               authorName: d.authorName || "UPComedyHub",
               authorUsername: d.authorUsername || "upcomedyhub",
-              authorPhoto: d.authorPhoto || "IMG_20260917_172912.jpg",
+              authorPhoto: d.authorPhoto || "zyro-z-logo-192.png",
               userId: d.userId || "",
               viewsCount: d.viewsCount || getReelViewsCount(key),
               likesCount: d.likesCount || 0,
@@ -15397,7 +16136,7 @@ async function renderYouTubeHomeFeed(filterMode){
               title: d.title || d.caption || "Comedy Short",
               authorName: d.authorName || "Creator",
               authorUsername: d.authorUsername || "creator",
-              authorPhoto: d.authorPhoto || "IMG_20260917_172912.jpg",
+              authorPhoto: d.authorPhoto || "zyro-z-logo-192.png",
               userId: d.userId || "",
               viewsCount: d.viewsCount || getReelViewsCount(doc.id),
               likesCount: d.likesCount || 0,
@@ -15415,7 +16154,7 @@ async function renderYouTubeHomeFeed(filterMode){
               title: d.title || d.caption || "Comedy Video",
               authorName: d.authorName || "Creator",
               authorUsername: d.authorUsername || "creator",
-              authorPhoto: d.authorPhoto || "IMG_20260917_172912.jpg",
+              authorPhoto: d.authorPhoto || "zyro-z-logo-192.png",
               userId: d.userId || "",
               viewsCount: d.viewsCount || getReelViewsCount(doc.id),
               likesCount: d.likesCount || 0,
@@ -15430,8 +16169,8 @@ async function renderYouTubeHomeFeed(filterMode){
 
   // 2. Fallback / starter long videos from allVideos so Long Videos section is always rich
   [
-    { videoId: "Hmmgh9V8tmM", title: "Desi Standup Comedy Special 😂 | UPComedyHub", authorName: "UPComedyHub", authorUsername: "upcomedyhub", authorPhoto: "IMG_20260917_172912.jpg" },
-    { videoId: "YdM3e4HICew", title: "Funny Family Drama & Desi Jokes 🔥 | UPComedyHub", authorName: "UPComedyHub", authorUsername: "upcomedyhub", authorPhoto: "IMG_20260917_172912.jpg" }
+    { videoId: "Hmmgh9V8tmM", title: "Desi Standup Comedy Special 😂 | UPComedyHub", authorName: "UPComedyHub", authorUsername: "upcomedyhub", authorPhoto: "zyro-z-logo-192.png" },
+    { videoId: "YdM3e4HICew", title: "Funny Family Drama & Desi Jokes 🔥 | UPComedyHub", authorName: "UPComedyHub", authorUsername: "upcomedyhub", authorPhoto: "zyro-z-logo-192.png" }
   ].forEach(fb => {
     if(!seenLong.has(fb.videoId)){
       seenLong.add(fb.videoId);
@@ -15474,10 +16213,10 @@ async function renderYouTubeHomeFeed(filterMode){
       const viewsFormatted = formatViewsCount(s.viewsCount || getReelViewsCount(vidKey));
       const hasImgThumb = s.thumbnail && !s.thumbnail.endsWith(".mp4") && !s.thumbnail.endsWith(".webm");
       const mediaHtml = hasImgThumb
-        ? `<img src="${escapeAttr(s.thumbnail)}" alt="${escapeAttr(s.title)}" loading="lazy" onerror="this.src='IMG_20261002_053016.png'">`
+        ? `<img src="${escapeAttr(s.thumbnail)}" alt="${escapeAttr(s.title)}" loading="lazy" onerror="this.src='zyro-z-logo-192.png'">`
         : (s.videoUrl
             ? `<video src="${escapeAttr(s.videoUrl)}" muted playsinline preload="metadata"></video>`
-            : `<img src="IMG_20261002_053016.png" alt="${escapeAttr(s.title)}" loading="lazy">`);
+            : `<img src="zyro-z-logo-192.png" alt="${escapeAttr(s.title)}" loading="lazy">`);
 
       card.innerHTML = `
         ${mediaHtml}
@@ -15523,7 +16262,7 @@ async function renderYouTubeHomeFeed(filterMode){
         ${durBadge}
       </div>
       <div class="yt-long-meta">
-        <img class="yt-channel-avatar" src="${escapeAttr(v.authorPhoto || 'IMG_20260917_172912.jpg')}" alt="${escapeAttr(v.authorName)}" onerror="this.src='IMG_20260917_172912.jpg'">
+        <img class="yt-channel-avatar" src="${escapeAttr(v.authorPhoto || 'zyro-z-logo-192.png')}" alt="${escapeAttr(v.authorName)}" onerror="this.src='zyro-z-logo-192.png'">
         <div class="yt-long-info">
           <h3 class="yt-long-title">${escapeHtml(v.title)}</h3>
           <div class="yt-long-sub">
@@ -16069,7 +16808,7 @@ function openShareSheet(vid){
   oWa.innerHTML = '<span class="so-ico">🟢</span><span>Share on WhatsApp</span>';
   oWa.addEventListener("click", ()=>{
     const waUrl = "https://wa.me/?text=" + encodeURIComponent("🎬 " + vTitle + " 😂🔥\n" + url);
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    openExternalSafeLink(waUrl);
     closeShareSheet();
   });
   body.appendChild(oWa);
@@ -16248,7 +16987,15 @@ function renderSortedComments(){
   // Attach delete listeners
   list.querySelectorAll(".comment-del").forEach(b => {
     b.addEventListener("click", async () => {
-      if(!confirm("Kya aap ye comment delete karna chahte hain?")) return;
+      const ok = await zyroConfirmDialog({
+        icon: "🗑️",
+        title: "Delete Comment?",
+        message: "Kya aap ye comment delete karna chahte hain?",
+        confirmText: "Delete",
+        cancelText: "Cancel",
+        danger: true
+      });
+      if(!ok) return;
       const cid = b.getAttribute("data-cid");
       try {
         await db.collection("comments").doc(cid).delete();
@@ -16460,12 +17207,24 @@ function removeRecentSearch(q){
   }catch(e){}
   renderRecentSearches();
 }
-function clearAllRecentSearches(){
+async function clearAllRecentSearches(){
+  const existing = getRecentSearches();
+  if(!existing.length) return;
+  const confirmed = await zyroConfirmDialog({
+    icon: "🧹",
+    title: "Clear Search History?",
+    message: "Kya aap apni saari recent search history clear karna chahte hain?",
+    confirmText: "Clear All",
+    cancelText: "Cancel",
+    danger: true
+  });
+  if(!confirmed) return;
   try{
     localStorage.removeItem("upch_recent_searches");
     localStorage.removeItem("recentSearches");
   }catch(e){}
   renderRecentSearches();
+  showToast("🧹 Recent searches cleared");
 }
 
 function renderRecentSearches(){
@@ -16512,7 +17271,7 @@ async function renderSuggestedCreators(){
     }
     if(!creators.length){
       creators = [
-        {uid:"upcomedyhub_official", displayName:"UPComedyHub Official", username:"upcomedyhub", bio:"Official comedy, funny sketches & entertainment 🔥", photoURL:"icon.svg", isVerified:true, followersCount:1250},
+        {uid:"upcomedyhub_official", displayName:"UPComedyHub Official", username:"upcomedyhub", bio:"Official comedy, funny sketches & entertainment 🔥", photoURL:"zyro-z-logo-192.png", isVerified:true, followersCount:1250},
         {uid:"desi_comedy_king", displayName:"Desi Comedy Stars", username:"desicomedy", bio:"Best desi standup comedy & jokes", photoURL:"https://ui-avatars.com/api/?name=Desi+Comedy&background=e63946&color=fff", isVerified:true, followersCount:840}
       ];
     }
@@ -17176,7 +17935,15 @@ async function loadManualVideosList(){
       list.appendChild(el);
     });
     list.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",async()=>{
-      if(!confirm("Delete?")) return;
+      const ok = await zyroConfirmDialog({
+        icon: "🗑️",
+        title: "Delete Video?",
+        message: "Kya aap is manual video ko list se delete karna chahte hain?",
+        confirmText: "Delete",
+        cancelText: "Cancel",
+        danger: true
+      });
+      if(!ok) return;
       try{ await db.collection("manualVideos").doc(b.getAttribute("data-del")).delete(); showToast("🗑️"); loadManualVideosList(); loadManualVideos(); refreshManualShorts(); }catch(e){ showToast("❌"); }
     }));
   }catch(e){ console.error(e); }
@@ -17456,7 +18223,15 @@ async function loadRequests(){
     list.querySelectorAll("[data-accept]").forEach(b=>b.addEventListener("click",e=>{ e.stopPropagation(); acceptMessageRequest(b.getAttribute("data-accept"),b.getAttribute("data-uid")); }));
     list.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",async e=>{
       e.stopPropagation();
-      if(!confirm("Delete?")) return;
+      const ok = await zyroConfirmDialog({
+        icon: "🗑️",
+        title: "Delete Request?",
+        message: "Kya aap ye message request delete karna chahte hain?",
+        confirmText: "Delete",
+        cancelText: "Cancel",
+        danger: true
+      });
+      if(!ok) return;
       try{ await db.collection("messageRequests").doc(b.getAttribute("data-reject")).delete(); showToast("🗑️"); loadRequests(); }catch(err){ showToast("❌"); }
     }));
   }catch(e){ console.error(e); list.innerHTML = '<p class="inbox-empty" style="color:#0095F6">Requests load nahi hui.</p>'; }
@@ -17818,12 +18593,28 @@ window.sendQuickDesiChatLine = sendQuickDesiChatLine;
 
 async function deleteMessageForMe(mid){
   if(!currentConversationId) return;
-  if(!confirm("Delete for you?")) return;
+  const ok = await zyroConfirmDialog({
+    icon: "🗑️",
+    title: "Delete Message?",
+    message: "Ye message sirf aapki chat se delete hoga.",
+    confirmText: "Delete for Me",
+    cancelText: "Cancel",
+    danger: true
+  });
+  if(!ok) return;
   try{ await db.collection("conversations").doc(currentConversationId).collection("messages").doc(mid).delete(); showToast("🗑️"); }catch(e){ showToast("❌"); }
 }
 async function deleteMessageForEveryone(mid){
   if(!currentConversationId) return;
-  if(!confirm("Delete for everyone?")) return;
+  const ok = await zyroConfirmDialog({
+    icon: "🚫",
+    title: "Delete for Everyone?",
+    message: "Ye message dono logon ki chat se hata diya jayega.",
+    confirmText: "Delete All",
+    cancelText: "Cancel",
+    danger: true
+  });
+  if(!ok) return;
   try{
     await db.collection("conversations").doc(currentConversationId).collection("messages").doc(mid).update({text:"",mediaUrl:firebase.firestore.FieldValue.delete(),mediaType:firebase.firestore.FieldValue.delete(),deletedForEveryone:true,deletedAt:firebase.firestore.FieldValue.serverTimestamp()});
     showToast("🚫 Deleted");
@@ -18204,7 +18995,7 @@ async function showUserProfileModal(userOrUid){
         const card = document.createElement("div");
         card.className = "ig-grid-item";
         card.style.cursor = "pointer";
-        card.innerHTML = '<img src="' + escapeAttr(pl.cover || "IMG_20260917_172912.jpg") + '" alt="' + escapeAttr(pl.title) + '" loading="lazy">' +
+        card.innerHTML = '<img src="' + escapeAttr(pl.cover || "zyro-z-logo-192.png") + '" alt="' + escapeAttr(pl.title) + '" loading="lazy">' +
           '<div class="ig-grid-overlay" style="opacity:1;background:linear-gradient(0deg,rgba(0,0,0,0.8) 0%,transparent 65%);align-items:flex-end;padding:8px"><div style="color:#fff;font-size:11px;font-weight:800">' + escapeHtml(pl.title) + ' (' + (pl.count || 0) + ')</div></div>';
         card.onclick = () => showToast("📂 Playlist: " + pl.title);
         grid.appendChild(card);
@@ -18243,7 +19034,7 @@ async function showUserProfileModal(userOrUid){
       const thumbUrl = p.thumbnail || (p.videoId ? "https://i.ytimg.com/vi/" + p.videoId + "/hqdefault.jpg" : "");
       const mediaHtml = (isReel || isVideo) && !thumbUrl && mediaUrl
         ? '<video src="' + escapeAttr(mediaUrl) + '" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover"></video>'
-        : '<img src="' + escapeAttr(thumbUrl || mediaUrl || "IMG_20260917_172912.jpg") + '" alt="Post" loading="lazy" style="width:100%;height:100%;object-fit:cover">';
+        : '<img src="' + escapeAttr(thumbUrl || mediaUrl || "zyro-z-logo-192.png") + '" alt="Post" loading="lazy" style="width:100%;height:100%;object-fit:cover">';
 
       itemEl.innerHTML = mediaHtml + badgeHtml + '<div class="ig-grid-overlay"><div class="ig-grid-overlay-stat">❤️ ' + (p.likesCount || 0) + '</div><div class="ig-grid-overlay-stat">💬 ' + (p.commentsCount || 0) + '</div></div>';
       itemEl.addEventListener("click", () => {
@@ -18857,7 +19648,7 @@ async function startCall(isVideo = false) {
   isVideoDisabled = false;
   callElapsedSeconds = 0;
   nameEl.textContent = currentChatFriend.displayName || "UPComedyHub Friend";
-  avatarEl.src = currentChatFriend.photoURL || "IMG_20260917_172912.jpg";
+  avatarEl.src = currentChatFriend.photoURL || "zyro-z-logo-192.png";
   statusEl.textContent = "Calling...";
   const ind = document.getElementById("callStatusIndicator");
   if (ind) ind.style.background = "#eab308";
@@ -19328,7 +20119,7 @@ async function openCallHistory() {
       const dur = formatCallDuration(c.duration);
       const time = c.createdAt && c.createdAt.toDate ? c.createdAt.toDate().toLocaleString("en-IN") : "";
       html += `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #222">
-        <img src="${c.peerPhoto || 'IMG_20260917_172912.jpg'}" style="width:44px;height:44px;border-radius:50%;object-fit:cover" onerror="this.src='IMG_20260917_172912.jpg'">
+        <img src="${c.peerPhoto || 'zyro-z-logo-192.png'}" style="width:44px;height:44px;border-radius:50%;object-fit:cover" onerror="this.src='zyro-z-logo-192.png'">
         <div style="flex:1;min-width:0">
           <div style="font-weight:600;font-size:14px">${icon} ${c.peerName || 'Unknown'}</div>
           <div style="font-size:12px;color:#888">${dir} · ${dur}</div>
@@ -19386,7 +20177,7 @@ async function answerCall(callData) {
   };
 
   nameEl.textContent = callData.callerName || "Caller";
-  avatarEl.src = callData.callerPhoto || "IMG_20260917_172912.jpg";
+  avatarEl.src = callData.callerPhoto || "zyro-z-logo-192.png";
   statusEl.textContent = "Connecting...";
   if (ind) ind.style.background = "#eab308";
 
@@ -19514,7 +20305,7 @@ function listenForIncomingCalls() {
 
         if (nameEl) nameEl.textContent = data.callerName || "User";
         if (typeEl) typeEl.textContent = (data.type === "video") ? "📹 Incoming Video Call..." : "📞 Incoming Audio Call...";
-        if (photoEl) photoEl.src = data.callerPhoto || "IMG_20260917_172912.jpg";
+        if (photoEl) photoEl.src = data.callerPhoto || "zyro-z-logo-192.png";
 
         const accBtn = document.getElementById("incomingAcceptBtn");
         const decBtn = document.getElementById("incomingDeclineBtn");
@@ -20151,8 +20942,16 @@ function stopVideoRecording() {
   }
 }
 
-function openStoryTextCreator() {
-  const text = prompt("Apna funny comedy status / quote likhein:", "Haste Raho, Mast Raho! 😂🔥");
+async function openStoryTextCreator() {
+  const text = await zyroPromptDialog({
+    icon: "😂",
+    title: "Create Comedy Story",
+    message: "Apna funny comedy status ya quote likhein:",
+    placeholder: "Haste Raho, Mast Raho! 😂🔥",
+    defaultValue: "Haste Raho, Mast Raho! 😂🔥",
+    confirmText: "Create Story",
+    cancelText: "Cancel"
+  });
   if (!text || !text.trim()) return;
 
   const canvas = document.createElement("canvas");
@@ -20669,7 +21468,7 @@ async function publishStory() {
     const storyId = "story_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7);
     const uid = currentUser ? currentUser.uid : "guest_user";
     const uName = (currentUser && (currentUser.displayName || currentUser.username)) || "UPCH Fan";
-    const uPhoto = currentProfilePhotoURL || (currentUser && currentUser.photoURL) || "IMG_20260917_172912.jpg";
+    const uPhoto = currentProfilePhotoURL || (currentUser && currentUser.photoURL) || "zyro-z-logo-192.png";
     const caption = (document.getElementById("storyCaptionInput")?.value || "").trim();
 
     const storyDoc = {
@@ -20874,7 +21673,7 @@ function loadStoryIndex(idx) {
   const musicTitle = document.getElementById("storyViewerMusicTitle");
   const captionEl = document.getElementById("storyViewerCaption");
 
-  if (avatar) avatar.src = story.userPhoto || "IMG_20260917_172912.jpg";
+  if (avatar) avatar.src = story.userPhoto || "zyro-z-logo-192.png";
   if (username) username.textContent = story.userName || "User";
   if (timeEl) {
     let t = "Just now";
@@ -21000,7 +21799,15 @@ window.storyPrevStep = storyPrevStep;
 async function deleteCurrentStory() {
   const story = currentViewingUserStories[currentViewingStoryIndex];
   if (!story || !story.id) return;
-  if (!confirm("Kya aap sach me ye story delete karna chahte hain?")) return;
+  const ok = await zyroConfirmDialog({
+    icon: "🗑️",
+    title: "Delete Story?",
+    message: "Kya aap sach me ye story delete karna chahte hain?",
+    confirmText: "Delete Story",
+    cancelText: "Cancel",
+    danger: true
+  });
+  if (!ok) return;
 
   try {
     await db.collection("stories").doc(story.id).delete();
@@ -22017,7 +22824,7 @@ window.addEventListener("DOMContentLoaded",()=>{
     if(currentUser){
       const handle = (cachedCurrentUserProfile && cachedCurrentUserProfile.username) || (currentUser.displayName ? currentUser.displayName.replace(/\s+/g, "").toLowerCase() : "user");
       const name = (cachedCurrentUserProfile && cachedCurrentUserProfile.displayName) || currentUser.displayName || "User";
-      const photo = currentProfilePhotoURL || (currentUser && currentUser.photoURL) || "IMG_20261002_053016.png";
+      const photo = currentProfilePhotoURL || (currentUser && currentUser.photoURL) || "zyro-z-logo-192.png";
       if(uAvatar) uAvatar.src = photo;
       if(uName) uName.textContent = name;
       if(uHandle) uHandle.textContent = "@" + handle;
@@ -22230,7 +23037,15 @@ window.addEventListener("DOMContentLoaded",()=>{
   const lob = document.getElementById("logoutBtn");
   if(lob) lob.addEventListener("click", async ()=>{
     const handle = (currentUser && ((cachedCurrentUserProfile && cachedCurrentUserProfile.username) || currentUser.displayName)) || "user";
-    if(confirm("Log out of @" + handle + "? You can log back in anytime.")){
+    const ok = await zyroConfirmDialog({
+      icon: "👋",
+      title: "Log Out?",
+      message: "Log out of @" + handle + "? Aap kabhi bhi wapas login kar sakte hain.",
+      confirmText: "Log Out",
+      cancelText: "Stay",
+      danger: false
+    });
+    if(ok){
       const sov = document.getElementById("settingsOverlay");
       if(sov) sov.classList.remove("show");
       try {
@@ -22398,7 +23213,7 @@ window.addEventListener("DOMContentLoaded",()=>{
         const vChip = isV ? `<span class="verified-chip${isCobra ? ' cobra' : ''}" style="margin-left:6px">${vBadge} ${escapeHtml(resolved === "both" ? "Zyro Play + Cobra Verified" : (d.verifiedPlan || (isCobra ? "Cobra Verified" : "Zyro Play Verified")))}</span>` : '';
         return '<div class="admin-item" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
           '<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">' +
-            '<img src="'+escapeAttr(d.photo||"")+'" style="width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0" onerror="this.src=\'icon.svg\'">' +
+            '<img src="'+escapeAttr(d.photo||"")+'" style="width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0" onerror="this.src=\'zyro-z-logo-192.png\'">' +
             '<div style="min-width:0;text-overflow:ellipsis;overflow:hidden">' +
               '<strong>'+escapeHtml(d.name||"User")+'</strong>' + (d.username ? ' <span style="color:#666;font-size:12px">@'+escapeHtml(d.username)+'</span>' : '') + vChip +
               '<br><small style="color:#888">'+escapeHtml(d.email||"")+' · <code>'+doc.id.slice(0,10)+'...</code></small>' +
@@ -22520,7 +23335,15 @@ window.addEventListener("DOMContentLoaded",()=>{
       if(!docs.length){ list.innerHTML = "<p style='color:#888;font-size:13px'>No comments</p>"; return; }
       list.innerHTML = docs.map(doc=>{ const d = doc.data(); const t = d.createdAt ? formatTimeAgo(d.createdAt.toDate()) : "just now"; return '<div class="admin-item"><span><strong>'+escapeHtml(d.userName||"User")+'</strong> on <code>'+escapeHtml(d.videoId)+'</code>: '+escapeHtml((d.text||"").slice(0,80))+'...<br><small style="color:#888">'+escapeHtml(t)+'</small></span><button class="admin-mini-btn red" data-delc="'+doc.id+'" title="Delete comment"><svg class="ico" style="width:12px;height:12px"><use href="#i-trash"></use></svg></button></div>'; }).join("");
       list.querySelectorAll("[data-delc]").forEach(b=>b.addEventListener("click", async ()=>{
-        if(!confirm("Delete?")) return;
+        const ok = await zyroConfirmDialog({
+          icon: "🗑️",
+          title: "Delete Comment?",
+          message: "Admin: Kya aap ye comment permanently delete karna chahte hain?",
+          confirmText: "Delete",
+          cancelText: "Cancel",
+          danger: true
+        });
+        if(!ok) return;
         try{ await db.collection("comments").doc(b.getAttribute("data-delc")).delete(); showToast("Comment deleted"); document.getElementById("loadCommentsBtn").click(); }catch(e){ showToast("Delete failed"); }
       }));
     }catch(e){ showToast("Comments load failed"); }
@@ -22939,6 +23762,9 @@ function syncZyroDataFromUserDoc(userDocData){
     if (userDocData.zyroAiUsage && typeof userDocData.zyroAiUsage === "object" && typeof window.mergeCloudZyroUsage === "function") {
       window.mergeCloudZyroUsage(userDocData.zyroAiUsage);
     }
+    if (userDocData.zyroStreak && typeof userDocData.zyroStreak === "object" && typeof window.mergeCloudZyroStreak === "function") {
+      window.mergeCloudZyroStreak(userDocData.zyroStreak);
+    }
     migrateLegacyZyroHistoryIfNeeded();
     renderZyroAISidebar();
     updateZyroMemoryBadgeUI();
@@ -23021,6 +23847,7 @@ function renderZyroAISidebar(){
 
   const chats = loadZyroChatsList();
   if (countBadge) countBadge.textContent = String(chats.length);
+  if (typeof updateZyroCreationsCountBadge === "function") updateZyroCreationsCountBadge();
 
   if (activeTitleEl) {
     if (currentZyroChatId) {
@@ -23928,6 +24755,92 @@ async function callGeminiText(text, explicitChatId, returnFullPayload = false){
   return returnFullPayload ? { text: fallbackText, toolActions: [], pipeline: "offline", agentsUsed: [] } : fallbackText;
 }
 
+async function tryStreamZyroAIChat(text, explicitChatId, onDelta){
+  const prompt = (text || "").toString().trim();
+  if (!prompt || typeof fetch !== "function" || typeof TextDecoder === "undefined") return null;
+
+  // Instant 0ms local app intelligence stays on non-stream fast path
+  if (evaluateClientAppIntelligenceFallback(prompt).matched) return null;
+
+  const userFacts = buildZyroUserFacts(prompt);
+  const permanent_memory = selectClientRelevantMemory(prompt, loadZyroMemoryFacts());
+  const appState = ZyroAppStateManager.getState();
+  const activeChatId = explicitChatId || currentZyroChatId;
+  const allChatMsgs = activeChatId ? loadZyroChatMessages(activeChatId) : [];
+  const historyForApi = allChatMsgs.slice(0, -1).slice(-8).map(m => ({
+    role: m.role === "user" ? "user" : "model",
+    text: (m.text || "").slice(0, 600)
+  }));
+
+  const primaryEp = typeof getApiUrl === "function" ? getApiUrl("/api/ai/chat/stream") : "/api/ai/chat/stream";
+  const endpoints = [primaryEp];
+  if (typeof VERCEL_API_BASE === "string" && VERCEL_API_BASE && !endpoints.includes(VERCEL_API_BASE + "/api/ai/chat/stream")) {
+    endpoints.push(VERCEL_API_BASE + "/api/ai/chat/stream");
+  }
+
+  for (const ep of endpoints) {
+    try {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => { try { controller.abort(); } catch(e){} }, 12000) : null;
+      const res = await fetch(ep, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt,
+          userFacts,
+          permanent_memory,
+          appState,
+          history: historyForApi,
+          chat_id: activeChatId,
+          user_id: getZyroActiveUserId()
+        }),
+        signal: controller ? controller.signal : undefined
+      }).catch(() => null);
+      if (timer) clearTimeout(timer);
+      if (!res || !res.ok || !res.body) continue;
+
+      const ctype = String(res.headers.get("content-type") || "");
+      if (!ctype.includes("text/event-stream")) {
+        // Backend cleanly signaled { stream: false } -> let normal multi-agent path run
+        return null;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let fullText = "";
+      let agentsUsed = ["Groq LPU (Live Stream)"];
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith("data:")) continue;
+          const payloadStr = line.slice(5).trim();
+          if (!payloadStr) continue;
+          try {
+            const evt = JSON.parse(payloadStr);
+            if (evt.delta) {
+              fullText += evt.delta;
+              if (typeof onDelta === "function") onDelta(fullText);
+            } else if (evt.done && Array.isArray(evt.agentsUsed)) {
+              agentsUsed = evt.agentsUsed;
+            }
+          } catch (e) {}
+        }
+      }
+      if (fullText.trim().length > 0) {
+        return { text: fullText.trim(), agentsUsed, pipeline: "groq-sse-stream" };
+      }
+    } catch (err) {}
+  }
+  return null;
+}
+window.tryStreamZyroAIChat = tryStreamZyroAIChat;
+
 // =====================================================
 // ADMIN PANEL: LIVE AI MODELS MONITOR & QUICK TESTER
 // =====================================================
@@ -24200,9 +25113,47 @@ async function searchWikimediaHighResImageClient(englishQuery){
   return "";
 }
 
+const ZYRO_AI_IMAGE_STYLES = {
+  auto: { label: "Auto", suffix: "" },
+  realistic: { label: "Realistic", suffix: ", photorealistic DSLR photography, natural cinematic lighting, crisp 8k focus, lifelike textures" },
+  anime: { label: "Anime", suffix: ", vibrant modern anime illustration style, expressive crisp lineart, cel shading, studio quality" },
+  "3d": { label: "3D", suffix: ", ultra-detailed 3D CGI render, smooth Pixar-inspired stylized lighting, global illumination, octane render" },
+  cyberpunk: { label: "Cyberpunk", suffix: ", neon cyberpunk futuristic aesthetic, glowing cyan and magenta reflections, moody night rain, sci-fi atmosphere" },
+  poster: { label: "Poster", suffix: ", bold cinematic movie poster composition, dramatic rim lighting, epic scale, high contrast theatrical art" }
+};
+const ZYRO_AI_STYLE_STORAGE_KEY = "zyro_ai_img_style_v1";
+
+function getZyroAIImageStyle(){
+  try {
+    const saved = localStorage.getItem(ZYRO_AI_STYLE_STORAGE_KEY) || "auto";
+    return ZYRO_AI_IMAGE_STYLES[saved] ? saved : "auto";
+  } catch (e) {
+    return "auto";
+  }
+}
+function syncZyroAIStyleChips(){
+  const active = getZyroAIImageStyle();
+  document.querySelectorAll("#zyroAiStyleBar .zai-style-chip").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-style") === active);
+  });
+}
+function setZyroAIImageStyle(styleKey, silent){
+  const safeKey = ZYRO_AI_IMAGE_STYLES[styleKey] ? styleKey : "auto";
+  try { localStorage.setItem(ZYRO_AI_STYLE_STORAGE_KEY, safeKey); } catch (e) {}
+  syncZyroAIStyleChips();
+  if (!silent && typeof showToast === "function") {
+    showToast("🎨 Image style: " + ZYRO_AI_IMAGE_STYLES[safeKey].label);
+  }
+}
+window.getZyroAIImageStyle = getZyroAIImageStyle;
+window.setZyroAIImageStyle = setZyroAIImageStyle;
+window.syncZyroAIStyleChips = syncZyroAIStyleChips;
+
 async function generateImage(prompt, returnFullMeta = false){
   const clean = (prompt || "").trim() || "futuristic flying car";
-  const englishTranslated = translateHindiPromptClient(clean);
+  const selectedStyle = getZyroAIImageStyle();
+  const styleSuffix = (ZYRO_AI_IMAGE_STYLES[selectedStyle] && ZYRO_AI_IMAGE_STYLES[selectedStyle].suffix) || "";
+  const englishTranslated = translateHindiPromptClient(clean) + styleSuffix;
   // Prioritize primary backend (Vercel on GitHub Pages, local API on local/Vercel) so Cloudflare Flux & Gemini Image run FIRST before any fallback!
   const primaryApiEp = typeof getApiUrl === "function" ? getApiUrl("/api/ai/image") : "/api/ai/image";
   const postEndpoints = [primaryApiEp];
@@ -24641,6 +25592,7 @@ function renderAIHistory(){
   migrateLegacyZyroHistoryIfNeeded();
   renderZyroAISidebar();
   updateZyroGwsStatusUI();
+  if (typeof syncZyroAIStyleChips === "function") syncZyroAIStyleChips();
 
   const box = document.getElementById("zyroAiMessages");
   const scrollArea = document.getElementById("zyroAiScrollArea");
@@ -24679,6 +25631,19 @@ function renderAIHistory(){
     return;
   }
 
+  const lastUserIdx = (() => {
+    for (let i = h.length - 1; i >= 0; i--) {
+      if (h[i] && h[i].role === "user") return i;
+    }
+    return -1;
+  })();
+  const lastAiIdx = (() => {
+    for (let i = h.length - 1; i >= 0; i--) {
+      if (h[i] && h[i].role !== "user") return i;
+    }
+    return -1;
+  })();
+
   box.innerHTML = '<div class="zai-thread" id="zyroAiThreadList">' + h.map((m, idx) => {
     const mine = m.role === "user";
     const imgUrl = m.attachment_url || m.image || "";
@@ -24691,11 +25656,22 @@ function renderAIHistory(){
       if(m.text){
         uInner += '<div>' + formatZyroAIText(m.text) + '</div>';
       }
-      return '<div class="zai-msg-user">' + uInner + '</div>';
+      const editBtnHtml = (idx === lastUserIdx && !imgUrl && m.text)
+        ? '<button type="button" class="zai-user-edit-btn" onclick="editLastZyroUserMessage()" title="Edit & Resend">✏️ Edit</button>'
+        : '';
+      return '<div class="zai-user-wrap"><div class="zai-msg-user">' + uInner + '</div>' + editBtnHtml + '</div>';
     } else {
       let aiInner = "";
-      if(imgUrl){
-        aiInner += '<img src="' + escapeAttr(imgUrl) + '" alt="AI Generated" style="border-radius:16px;display:block;max-width:280px;width:100%;margin-bottom:10px;cursor:pointer;border:1px solid rgba(56,189,248,0.28)" onclick="openChatLightbox(this.src)">';
+      if(imgUrl && isSafeZyroMediaUrl(imgUrl)){
+        const sharePrompt = (m.text || "Zyro AI Image").slice(0, 120);
+        const waText = encodeURIComponent("Dekho ye AI image maine Zyro Play par banayi hai! 🔥\n" + sharePrompt + ( /^https?:\/\//i.test(imgUrl) ? ("\n" + imgUrl) : "\nhttps://upcomedyhub.github.io" ));
+        aiInner += '<div class="zai-img-wrap">' +
+          '<img src="' + escapeAttr(imgUrl) + '" alt="AI Generated" onclick="openChatLightbox(this.src)">' +
+          '<div class="zai-img-actions">' +
+            '<button type="button" class="zai-img-action-btn" data-dl-url="' + escapeAttr(imgUrl) + '" data-dl-name="' + escapeAttr(msgId) + '" onclick="downloadZyroAIImage(this)">⬇️ Download</button>' +
+            '<a class="zai-img-action-btn wa" href="https://wa.me/?text=' + waText + '" target="_blank" rel="noopener noreferrer">📲 WhatsApp Share</a>' +
+          '</div>' +
+        '</div>';
       }
       if(m.text){
         aiInner += '<div>' + formatZyroAIText(m.text) + '</div>';
@@ -24744,41 +25720,53 @@ function renderAIHistory(){
       const likedClass = m.reaction === "like" ? " liked" : "";
       const dislikedClass = m.reaction === "dislike" ? " disliked" : "";
 
-      const actions = m.text ? (
+      const regenBtnHtml = (idx === lastAiIdx && lastUserIdx >= 0 && lastUserIdx < idx)
+        ? '<button type="button" class="zai-action-btn" onclick="regenerateLastZyroAIReply()" title="Regenerate response" aria-label="Regenerate response">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>' +
+            '<span>Regenerate</span>' +
+          '</button>'
+        : '';
+
+      const actions = (m.text || regenBtnHtml) ? (
         '<div class="zai-ai-actions">' +
-          '<button type="button" class="zai-action-btn" onclick="copyZyroAIText(this)" data-text="' + escapeAttr(m.text) + '" title="Copy">' +
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>' +
-            '<span>Copy</span>' +
-          '</button>' +
-          '<button type="button" class="zai-action-btn" onclick="speakAIText(this)" data-text="' + escapeAttr(m.text) + '" title="Listen">' +
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>' +
-            '<span>Listen</span>' +
-          '</button>' +
-          '<button type="button" class="zai-action-btn zai-like-btn' + likedClass + '" onclick="rateZyroAIResponse(this, \'like\', \'' + escapeAttr(msgId) + '\')" title="Good response" aria-label="Like response">' +
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>' +
-          '</button>' +
-          '<button type="button" class="zai-action-btn zai-dislike-btn' + dislikedClass + '" onclick="rateZyroAIResponse(this, \'dislike\', \'' + escapeAttr(msgId) + '\')" title="Bad response" aria-label="Dislike response">' +
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>' +
-          '</button>' +
-          '<div class="zai-more-wrap">' +
-            '<button type="button" class="zai-action-btn" onclick="toggleZyroMsgMoreMenu(event, this)" title="More actions" aria-label="More actions">' +
-              '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>' +
+          (m.text ? (
+            '<button type="button" class="zai-action-btn" onclick="copyZyroAIText(this)" data-text="' + escapeAttr(m.text) + '" title="Copy">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>' +
+              '<span>Copy</span>' +
             '</button>' +
-            '<div class="zai-more-menu">' +
-              '<button type="button" class="zai-more-item" onclick="closeAllZyroMenus(); shareZyroReplyToKeep(this)" data-text="' + escapeAttr(m.text) + '">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>' +
-                '<span>Share</span>' +
+            '<button type="button" class="zai-action-btn" onclick="speakAIText(this)" data-text="' + escapeAttr(m.text) + '" title="Listen">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>' +
+              '<span>Listen</span>' +
+            '</button>'
+          ) : '') +
+          regenBtnHtml +
+          (m.text ? (
+            '<button type="button" class="zai-action-btn zai-like-btn' + likedClass + '" onclick="rateZyroAIResponse(this, \'like\', \'' + escapeAttr(msgId) + '\')" title="Good response" aria-label="Like response">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>' +
+            '</button>' +
+            '<button type="button" class="zai-action-btn zai-dislike-btn' + dislikedClass + '" onclick="rateZyroAIResponse(this, \'dislike\', \'' + escapeAttr(msgId) + '\')" title="Bad response" aria-label="Dislike response">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>' +
+            '</button>' +
+            '<div class="zai-more-wrap">' +
+              '<button type="button" class="zai-action-btn" onclick="toggleZyroMsgMoreMenu(event, this)" title="More actions" aria-label="More actions">' +
+                '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>' +
               '</button>' +
-              '<button type="button" class="zai-more-item" onclick="closeAllZyroMenus(); saveZyroReplyToGoogleTasks(this)" data-text="' + escapeAttr(m.text) + '">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' +
-                '<span>Save Task</span>' +
-              '</button>' +
-              '<button type="button" class="zai-more-item" onclick="closeAllZyroMenus(); saveZyroReplyToGoogleDocs(this)" data-text="' + escapeAttr(m.text) + '">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>' +
-                '<span>Save to Docs</span>' +
-              '</button>' +
-            '</div>' +
-          '</div>' +
+              '<div class="zai-more-menu">' +
+                '<button type="button" class="zai-more-item" onclick="closeAllZyroMenus(); shareZyroReplyToKeep(this)" data-text="' + escapeAttr(m.text) + '">' +
+                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>' +
+                  '<span>Share</span>' +
+                '</button>' +
+                '<button type="button" class="zai-more-item" onclick="closeAllZyroMenus(); saveZyroReplyToGoogleTasks(this)" data-text="' + escapeAttr(m.text) + '">' +
+                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' +
+                  '<span>Save Task</span>' +
+                '</button>' +
+                '<button type="button" class="zai-more-item" onclick="closeAllZyroMenus(); saveZyroReplyToGoogleDocs(this)" data-text="' + escapeAttr(m.text) + '">' +
+                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>' +
+                  '<span>Save to Docs</span>' +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          ) : '') +
         '</div>'
       ) : '';
       return '<div class="zai-msg-ai">' +
@@ -24835,6 +25823,71 @@ function prefillAndSendZyroAI(text){
   sendZyroAIMessage();
 }
 window.prefillAndSendZyroAI = prefillAndSendZyroAI;
+
+async function regenerateLastZyroAIReply(){
+  if (window.__zyroAiBusy) return;
+  const h = loadAIHistory();
+  if (!h.length) return;
+  let lastUserIdx = -1;
+  for (let i = h.length - 1; i >= 0; i--) {
+    if (h[i] && h[i].role === "user") {
+      lastUserIdx = i;
+      break;
+    }
+  }
+  if (lastUserIdx < 0) return;
+  const lastUserMsg = h[lastUserIdx];
+  const promptText = String(lastUserMsg.text || "").trim();
+  const prevImg = lastUserMsg.attachment_url || lastUserMsg.image || "";
+  if (!promptText && !prevImg) return;
+  if (prevImg && /^https?:\/\//i.test(prevImg) === false && prevImg.startsWith("data:") === false) {
+    showToast("⚠️ Is image ko dubara regenerate nahi kar sakte");
+    return;
+  }
+  // Drop the last user turn and any replies after it, then resend cleanly
+  const trimmed = h.slice(0, lastUserIdx);
+  saveAIHistory(trimmed);
+  renderAIHistory();
+  if (prevImg && prevImg.startsWith("data:")) {
+    window.__zyroPendingImageDataUrl = prevImg;
+  }
+  prefillAndSendZyroAI(promptText);
+}
+window.regenerateLastZyroAIReply = regenerateLastZyroAIReply;
+
+async function editLastZyroUserMessage(){
+  if (window.__zyroAiBusy) return;
+  const h = loadAIHistory();
+  if (!h.length) return;
+  let lastUserIdx = -1;
+  for (let i = h.length - 1; i >= 0; i--) {
+    if (h[i] && h[i].role === "user") {
+      lastUserIdx = i;
+      break;
+    }
+  }
+  if (lastUserIdx < 0) return;
+  const lastUserMsg = h[lastUserIdx];
+  const oldText = String(lastUserMsg.text || "").trim();
+  const edited = await (typeof window.zyroPromptDialog === "function"
+    ? window.zyroPromptDialog({
+        title: "✏️ Edit Prompt",
+        message: "Apna message edit karein aur dubara bhejein:",
+        defaultValue: oldText,
+        placeholder: "Apna sawal likhein...",
+        confirmText: "Send Again",
+        cancelText: "Cancel"
+      })
+    : Promise.resolve(null));
+  if (edited === null) return;
+  const cleanEdited = String(edited).trim();
+  if (!cleanEdited) return;
+  const trimmed = h.slice(0, lastUserIdx);
+  saveAIHistory(trimmed);
+  renderAIHistory();
+  prefillAndSendZyroAI(cleanEdited);
+}
+window.editLastZyroUserMessage = editLastZyroUserMessage;
 
 function speakAIText(btn) {
   if (!("speechSynthesis" in window)) {
@@ -25233,7 +26286,7 @@ setInterval(() => {
         showToast("⏰ Zyro AI Reminder: " + r.title);
         if ("Notification" in window && Notification.permission === "granted") {
           try {
-            new Notification("⏰ Zyro AI Reminder", { body: r.title, icon: "IMG_20261002_053016.png" });
+            new Notification("⏰ Zyro AI Reminder", { body: r.title, icon: "zyro-z-logo-192.png" });
           } catch (e) {}
         }
       }
@@ -25977,10 +27030,13 @@ window.toggleZyroVoiceInput = toggleZyroVoiceInput;
 
 // ---------- AI ASSISTANT MESSAGE HANDLER ----------
 async function sendZyroAIMessage(){
+  if (window.__zyroAiBusy) return;
   const input = document.getElementById("zyroAiInput");
   const text = input ? input.value.trim() : "";
   const attachedImage = window.__zyroPendingImageDataUrl || "";
   if(!text && !attachedImage) return;
+  window.__zyroAiBusy = true;
+  try {
 
   if(input){
     input.value = "";
@@ -26122,7 +27178,7 @@ async function sendZyroAIMessage(){
       await incrementPhotoCount(activeUid);
       document.getElementById(typingId)?.remove();
       const caption = "यह रही तेरी शानदार फोटो मेरे भाई! ✨🔥";
-      await pushAIHistory("model", caption, imageUrl, []);
+      await pushAIHistory("model", caption + (getZyroAIImageStyle() !== "auto" ? (" _(" + ZYRO_AI_IMAGE_STYLES[getZyroAIImageStyle()].label + " Style)_") : ""), imageUrl, []);
     }catch(imgErr){
       console.warn("Image gen fail:", imgErr);
       document.getElementById(typingId)?.remove();
@@ -26153,6 +27209,24 @@ async function sendZyroAIMessage(){
   }
 
   try{
+    const tStreamStart = performance.now();
+    const typingBody = document.querySelector("#" + typingId + " .zai-ai-body");
+    const streamed = await tryStreamZyroAIChat(text, activeChatId, (partial) => {
+      if (typingBody) {
+        typingBody.style.color = "";
+        typingBody.style.fontStyle = "normal";
+        typingBody.innerHTML = formatZyroAIText(partial) + '<span class="zai-stream-cursor"></span>';
+        if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
+      }
+    });
+    if (streamed && streamed.text) {
+      recordZyroModelUsage("Groq LPU (Live Stream)", performance.now() - tStreamStart);
+      extractAndSaveUserMemory(text);
+      document.getElementById(typingId)?.remove();
+      await pushAIHistory("model", streamed.text, "", [], streamed.agentsUsed || ["Groq LPU (Live Stream)"], []);
+      return;
+    }
+
     const aiPayload = await callGeminiText(text, activeChatId, true);
     const replyText = typeof aiPayload === "string" ? aiPayload : (aiPayload?.text || "");
     const toolActions = (aiPayload && Array.isArray(aiPayload.toolActions)) ? aiPayload.toolActions : [];
@@ -26185,6 +27259,9 @@ async function sendZyroAIMessage(){
     } else {
       await pushAIHistory("model", getDesiComedySmartFallback(text));
     }
+  }
+  } finally {
+    window.__zyroAiBusy = false;
   }
 }
 window.sendZyroAIMessage = sendZyroAIMessage;
@@ -31833,6 +32910,75 @@ function saveZyroCoins(count){
   }
 }
 
+const ZYRO_STREAK_REWARDS = [25, 40, 60, 80, 100, 125, 150];
+const ZYRO_STREAK_STORAGE_KEY = "upch_zyro_streak_v1";
+
+function getZyroISTDayKey(offsetDays = 0){
+  const nowIstMs = Date.now() + (5.5 * 60 * 60 * 1000) + (offsetDays * 24 * 60 * 60 * 1000);
+  return new Date(nowIstMs).toISOString().slice(0, 10);
+}
+
+function getZyroStreakState(){
+  try {
+    const raw = JSON.parse(localStorage.getItem(ZYRO_STREAK_STORAGE_KEY) || "{}");
+    return {
+      count: Math.max(0, Math.min(365, Math.floor(Number(raw.count) || 0))),
+      lastClaimDay: typeof raw.lastClaimDay === "string" ? raw.lastClaimDay : ""
+    };
+  } catch (e) {
+    return { count: 0, lastClaimDay: "" };
+  }
+}
+
+function saveZyroStreakState(state){
+  const clean = {
+    count: Math.max(0, Math.min(365, Math.floor(Number(state?.count) || 0))),
+    lastClaimDay: typeof state?.lastClaimDay === "string" ? state.lastClaimDay : ""
+  };
+  try { localStorage.setItem(ZYRO_STREAK_STORAGE_KEY, JSON.stringify(clean)); } catch (e) {}
+  if (typeof currentUser !== "undefined" && currentUser && currentUser.uid && typeof db !== "undefined" && db) {
+    try {
+      db.collection("users").doc(currentUser.uid).set({
+        zyroStreak: clean,
+        zyroStreakUpdatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).catch(() => {});
+    } catch (e) {}
+  }
+  syncCoinsUI();
+  return clean;
+}
+
+function mergeCloudZyroStreak(cloudStreak){
+  if (!cloudStreak || typeof cloudStreak !== "object") return;
+  const local = getZyroStreakState();
+  const cDay = typeof cloudStreak.lastClaimDay === "string" ? cloudStreak.lastClaimDay : "";
+  const cCount = Math.max(0, Math.floor(Number(cloudStreak.count) || 0));
+  if (cDay > local.lastClaimDay || (cDay === local.lastClaimDay && cCount > local.count)) {
+    try { localStorage.setItem(ZYRO_STREAK_STORAGE_KEY, JSON.stringify({ count: cCount, lastClaimDay: cDay })); } catch (e) {}
+    syncCoinsUI();
+  }
+}
+window.mergeCloudZyroStreak = mergeCloudZyroStreak;
+
+function getNextStreakRewardInfo(){
+  const state = getZyroStreakState();
+  const today = getZyroISTDayKey(0);
+  const yesterday = getZyroISTDayKey(-1);
+  const claimedToday = state.lastClaimDay === today;
+  let effectiveStreak = state.count;
+  if (!claimedToday && state.lastClaimDay !== yesterday) {
+    effectiveStreak = 0;
+  }
+  const nextDayNum = claimedToday ? effectiveStreak : (effectiveStreak + 1);
+  const rewardIdx = Math.min(ZYRO_STREAK_REWARDS.length - 1, Math.max(0, nextDayNum - 1));
+  return {
+    claimedToday,
+    effectiveStreak,
+    nextDayNum,
+    nextReward: ZYRO_STREAK_REWARDS[rewardIdx]
+  };
+}
+
 function syncCoinsUI(){
   const current = getZyroCoins();
   const hPill = document.getElementById("headerCoinCount");
@@ -31841,27 +32987,459 @@ function syncCoinsUI(){
   if(hPill) hPill.textContent = current.toLocaleString();
   if(gPill) gPill.textContent = current.toLocaleString();
   if(wPill) wPill.textContent = current.toLocaleString();
+
+  // Sync 7-day login streak & 500-coin extra AI image unlock progress
+  const info = getNextStreakRewardInfo();
+  const titleEl = document.getElementById("zyroStreakTitle");
+  const statusEl = document.getElementById("zyroStreakStatusBadge");
+  const stripEl = document.getElementById("zyroStreakStrip");
+  const claimBtn = document.getElementById("walletDailyClaimBtn");
+  const progText = document.getElementById("zyroTokenImageProgressText");
+  const progFill = document.getElementById("zyroTokenImageProgressFill");
+
+  if (titleEl) titleEl.textContent = "🔥 " + info.effectiveStreak + " Day Login Streak";
+  if (statusEl) {
+    statusEl.textContent = info.claimedToday ? "Claimed Today ✓" : ("Day " + info.nextDayNum + " Ready!");
+    statusEl.style.color = info.claimedToday ? "#10b981" : "#38bdf8";
+  }
+  if (stripEl) {
+    const filledCount = info.effectiveStreak === 0 ? 0 : (((info.effectiveStreak - 1) % 7) + 1);
+    stripEl.innerHTML = ZYRO_STREAK_REWARDS.map((r, i) => {
+      const dayNum = i + 1;
+      let cls = "zyro-streak-day";
+      if (info.claimedToday && dayNum <= filledCount) cls += " claimed";
+      else if (!info.claimedToday && dayNum <= (info.effectiveStreak % 7)) cls += " claimed";
+      else if (!info.claimedToday && dayNum === ((info.effectiveStreak % 7) + 1)) cls += " today";
+      return '<div class="' + cls + '">D' + dayNum + '<b>+' + r + '</b></div>';
+    }).join("");
+  }
+  if (claimBtn) {
+    if (info.claimedToday) {
+      claimBtn.innerHTML = "<span>✅</span> <span>Aaj ka Streak Reward Claimed</span>";
+      claimBtn.style.opacity = "0.72";
+    } else {
+      claimBtn.innerHTML = "<span>🎁</span> <span>Claim Day " + info.nextDayNum + " Bonus (+" + info.nextReward + " Coins)</span>";
+      claimBtn.style.opacity = "1";
+    }
+  }
+  if (progText && progFill) {
+    const target = typeof ZYRO_EXTRA_IMAGE_TOKEN_COST === "number" ? ZYRO_EXTRA_IMAGE_TOKEN_COST : 500;
+    const pct = Math.min(100, Math.round((current / target) * 100));
+    progText.textContent = current.toLocaleString() + " / " + target + (current >= target ? " (Unlocked! ✨)" : "");
+    progFill.style.width = pct + "%";
+  }
+  if (typeof syncReferralUI === "function") syncReferralUI();
 }
 window.syncCoinsUI = syncCoinsUI;
 
-function claimDailyCoinBonus(){
-  const lastClaim = parseInt(localStorage.getItem("upch_coins_last_claim") || "0", 10);
-  const now = Date.now();
-  const dayMs = 24 * 60 * 60 * 1000;
-  if(now - lastClaim < dayMs){
-    const remHours = Math.ceil((dayMs - (now - lastClaim)) / (60 * 60 * 1000));
-    showToast("⏳ Agla Free Daily Bonus " + remHours + " ghante baad milega!");
-    ZyroAudioEngine.playTap();
+// ---------- REFERRAL COINS SYSTEM (+200 COINS) ----------
+const ZYRO_REF_REWARD = 200;
+const ZYRO_REF_CLAIMED_KEY = "upch_zyro_ref_claimed_v1";
+const ZYRO_REF_BY_KEY = "upch_zyro_ref_by_v1";
+const ZYRO_REF_PENDING_KEY = "upch_zyro_ref_pending_v1";
+const ZYRO_REF_GUEST_CODE_KEY = "upch_zyro_ref_guest_code_v1";
+
+function getMyZyroReferralCode(){
+  const uid = (typeof currentUser !== "undefined" && currentUser && currentUser.uid) ? currentUser.uid : "";
+  if (uid) {
+    // Stable compact 6-char hash derived from UID
+    let h = 2166136261;
+    for (let i = 0; i < uid.length; i++) {
+      h ^= uid.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const token = (h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(0, 6);
+    return "ZYRO-" + token;
+  }
+  try {
+    let guestCode = localStorage.getItem(ZYRO_REF_GUEST_CODE_KEY) || "";
+    if (!/^ZYRO-[A-Z0-9]{6}$/.test(guestCode)) {
+      guestCode = "ZYRO-" + Math.random().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, "").padEnd(6, "X").slice(0, 6);
+      localStorage.setItem(ZYRO_REF_GUEST_CODE_KEY, guestCode);
+    }
+    return guestCode;
+  } catch (e) {
+    return "ZYRO-PLAY26";
+  }
+}
+window.getMyZyroReferralCode = getMyZyroReferralCode;
+
+function getMyZyroReferralUrl(){
+  return "https://upcomedyhub.github.io/?ref=" + encodeURIComponent(getMyZyroReferralCode());
+}
+
+function isZyroReferralClaimed(){
+  try { return localStorage.getItem(ZYRO_REF_CLAIMED_KEY) === "1"; } catch (e) { return false; }
+}
+
+function syncReferralUI(){
+  const codeEl = document.getElementById("zyroRefCodeValue");
+  const badgeEl = document.getElementById("zyroRefStatusBadge");
+  const statusEl = document.getElementById("zyroRefStatusText");
+  const applyRow = document.getElementById("zyroRefApplyRow");
+  const inputEl = document.getElementById("zyroRefCodeInput");
+  if (codeEl) codeEl.textContent = getMyZyroReferralCode();
+
+  const claimed = isZyroReferralClaimed();
+  const referredBy = (() => { try { return localStorage.getItem(ZYRO_REF_BY_KEY) || ""; } catch (e) { return ""; } })();
+  const pendingRef = (() => { try { return localStorage.getItem(ZYRO_REF_PENDING_KEY) || ""; } catch (e) { return ""; } })();
+
+  if (claimed) {
+    if (badgeEl) { badgeEl.textContent = "Claimed ✓"; badgeEl.style.color = "#10b981"; }
+    if (applyRow) applyRow.style.display = "none";
+    if (statusEl) statusEl.textContent = "✅ Referral bonus (+200 Coins) claimed" + (referredBy ? (" via " + referredBy) : "") + "! Apna code doston ko share karke aur jeeto.";
+  } else {
+    if (badgeEl) { badgeEl.textContent = "+200 Ready"; badgeEl.style.color = "#38bdf8"; }
+    if (applyRow) applyRow.style.display = "flex";
+    if (inputEl && pendingRef && !inputEl.value) inputEl.value = pendingRef;
+    if (statusEl) {
+      statusEl.textContent = pendingRef
+        ? ("🎁 Invite code " + pendingRef + " detected! Apply dabao aur +" + ZYRO_REF_REWARD + " Coins pao.")
+        : "Friend ko invite link bhejo — dono ko +" + ZYRO_REF_REWARD + " Coins milenge! 🎉";
+    }
+  }
+}
+window.syncReferralUI = syncReferralUI;
+
+function copyZyroReferralLink(){
+  const url = getMyZyroReferralUrl();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => {
+      showToast("📋 Referral link copy ho gaya! Doston ko bhejo (+200 Coins)");
+    }).catch(() => {
+      showToast("🔗 Code: " + getMyZyroReferralCode());
+    });
+  } else {
+    showToast("🔗 Code: " + getMyZyroReferralCode());
+  }
+}
+window.copyZyroReferralLink = copyZyroReferralLink;
+
+function shareZyroReferralWhatsApp(){
+  const msg = "Bhai Zyro Play try kar! Desi comedy, reels aur Zyro AI ek hi app me 🔥\nMera referral code use kar: *" + getMyZyroReferralCode() + "*\nDono ko +200 Coins free milenge! 🪙\n" + getMyZyroReferralUrl();
+  const waUrl = "https://wa.me/?text=" + encodeURIComponent(msg);
+  if (typeof window.openExternalSafeLink === "function") {
+    window.openExternalSafeLink(waUrl);
+  }
+}
+window.shareZyroReferralWhatsApp = shareZyroReferralWhatsApp;
+
+async function applyZyroReferralCode(explicitCode){
+  if (isZyroReferralClaimed()) {
+    showToast("✅ Referral bonus pehle hi claim ho chuka hai!");
     return;
   }
-  const current = getZyroCoins();
-  const updated = current + 100;
-  saveZyroCoins(updated);
-  localStorage.setItem("upch_coins_last_claim", String(now));
-  ZyroAudioEngine.playCoinJingle();
-  showToast("🎉 Badhai ho! +100 Free Zyro Coins aapke wallet me add ho gaye! 🪙");
+  const inputEl = document.getElementById("zyroRefCodeInput");
+  const raw = String(explicitCode || (inputEl ? inputEl.value : "") || "").trim().toUpperCase();
+  if (!/^ZYRO-[A-Z0-9]{4,12}$/.test(raw)) {
+    showToast("⚠️ Sahi referral code daalo (e.g. ZYRO-ABC123)");
+    return;
+  }
+  if (raw === getMyZyroReferralCode()) {
+    showToast("😅 Apna hi referral code use nahi kar sakte!");
+    return;
+  }
+
+  // Check Firestore if logged in so same account cannot claim twice across devices
+  if (typeof currentUser !== "undefined" && currentUser && currentUser.uid && typeof db !== "undefined" && db) {
+    try {
+      const snap = await db.collection("users").doc(currentUser.uid).get();
+      if (snap.exists && snap.data()?.zyroReferralClaimed) {
+        try { localStorage.setItem(ZYRO_REF_CLAIMED_KEY, "1"); } catch (e) {}
+        syncReferralUI();
+        showToast("✅ Is account par referral pehle hi claim ho chuka hai!");
+        return;
+      }
+    } catch (e) {}
+  }
+
+  try {
+    localStorage.setItem(ZYRO_REF_CLAIMED_KEY, "1");
+    localStorage.setItem(ZYRO_REF_BY_KEY, raw);
+    localStorage.removeItem(ZYRO_REF_PENDING_KEY);
+  } catch (e) {}
+
+  saveZyroCoins(getZyroCoins() + ZYRO_REF_REWARD);
+
+  if (typeof currentUser !== "undefined" && currentUser && currentUser.uid && typeof db !== "undefined" && db) {
+    try {
+      await db.collection("users").doc(currentUser.uid).set({
+        zyroReferralClaimed: true,
+        zyroReferredBy: raw,
+        zyroMyReferralCode: getMyZyroReferralCode(),
+        zyroReferralClaimedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    } catch (e) {}
+  }
+
+  syncCoinsUI();
+  if (typeof ZyroAudioEngine !== "undefined" && ZyroAudioEngine.playBonus) ZyroAudioEngine.playBonus();
+  showToast("🎉 Referral applied! +" + ZYRO_REF_REWARD + " Coins Wallet me add ho gaye 🪙");
+}
+window.applyZyroReferralCode = applyZyroReferralCode;
+
+async function claimDailyCoinBonus(){
+  const info = getNextStreakRewardInfo();
+  if (info.claimedToday) {
+    showToast("✅ Aaj ka streak bonus mil chuka hai! Kal wapas aana Day " + (info.effectiveStreak + 1) + " ke liye 🔥");
+    if (typeof ZyroAudioEngine !== "undefined") ZyroAudioEngine.playTap();
+    return;
+  }
+  const today = getZyroISTDayKey(0);
+  const newStreak = info.nextDayNum;
+  const reward = info.nextReward;
+
+  try {
+    if (typeof adjustZyroCoinsAtomic === "function") {
+      await adjustZyroCoinsAtomic(reward);
+    } else {
+      saveZyroCoins(getZyroCoins() + reward);
+    }
+  } catch (e) {
+    saveZyroCoins(getZyroCoins() + reward);
+  }
+  localStorage.setItem("upch_coins_last_claim", String(Date.now()));
+  saveZyroStreakState({ count: newStreak, lastClaimDay: today });
+
+  if (typeof ZyroAudioEngine !== "undefined") ZyroAudioEngine.playCoinJingle();
+  showToast("🔥 Day " + newStreak + " Streak! +" + reward + " Zyro Coins wallet me add ho gaye! 🪙");
 }
 window.claimDailyCoinBonus = claimDailyCoinBonus;
+
+/* ---------- PRIORITY 3: SAFE AI IMAGE DOWNLOAD, MY AI CREATIONS GALLERY & DEEP LINKS ---------- */
+function isSafeZyroMediaUrl(url){
+  if (!url || typeof url !== "string") return false;
+  const trimmed = url.trim();
+  return /^https?:\/\//i.test(trimmed) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed);
+}
+window.isSafeZyroMediaUrl = isSafeZyroMediaUrl;
+
+async function downloadZyroAIImage(btnOrUrl, fileHint){
+  const url = (typeof btnOrUrl === "string") ? btnOrUrl : (btnOrUrl && btnOrUrl.getAttribute("data-dl-url"));
+  const hint = fileHint || ((btnOrUrl && btnOrUrl.getAttribute) ? btnOrUrl.getAttribute("data-dl-name") : "zyro-ai-image");
+  if (!isSafeZyroMediaUrl(url)) {
+    showToast("❌ Image download link invalid hai");
+    return;
+  }
+  const safeName = String(hint || "zyro-ai").replace(/[^a-z0-9_-]/gi, "_").slice(0, 40) + ".png";
+  try {
+    if (url.startsWith("data:image/")) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = safeName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast("⬇️ Image downloaded!");
+      return;
+    }
+    showToast("⏳ Saving image...");
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const blob = await resp.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = safeName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+    showToast("⬇️ Image saved!");
+  } catch (e) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = safeName;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast("🖼️ Image opened — long-press karke save karein");
+  }
+}
+window.downloadZyroAIImage = downloadZyroAIImage;
+
+function collectZyroAICreations(){
+  const items = [];
+  const seen = new Set();
+  const chats = (typeof loadZyroChatsList === "function") ? loadZyroChatsList() : [];
+  for (const chat of chats) {
+    const msgs = (typeof loadZyroChatMessages === "function") ? loadZyroChatMessages(chat.chat_id) : [];
+    for (const m of msgs) {
+      if (!m || m.role === "user") continue;
+      const url = m.attachment_url || m.image || "";
+      if (!isSafeZyroMediaUrl(url) || seen.has(url)) continue;
+      seen.add(url);
+      items.push({
+        url,
+        chatId: chat.chat_id,
+        chatTitle: chat.title || "Zyro AI Chat",
+        caption: String(m.text || "AI Generated Image").slice(0, 90),
+        timestamp: m.timestamp || chat.updated_at || ""
+      });
+    }
+  }
+  return items;
+}
+
+function updateZyroCreationsCountBadge(){
+  const badge = document.getElementById("zyroAiCreationsCountBadge");
+  if (!badge) return;
+  try {
+    badge.textContent = String(collectZyroAICreations().length);
+  } catch (e) {
+    badge.textContent = "0";
+  }
+}
+window.updateZyroCreationsCountBadge = updateZyroCreationsCountBadge;
+
+function openZyroAICreationsModal(){
+  const modal = document.getElementById("zyroAiCreationsModal");
+  const body = document.getElementById("zyroAiCreationsBody");
+  if (!modal || !body) return;
+  const creations = collectZyroAICreations();
+  if (!creations.length) {
+    body.innerHTML = '<div style="text-align:center;padding:42px 18px;color:#94a3b8">' +
+      '<div style="font-size:44px;margin-bottom:10px">🎨</div>' +
+      '<div style="font-size:15px;font-weight:800;color:#fff;margin-bottom:6px">Abhi koi AI image nahi bani</div>' +
+      '<div style="font-size:12.5px;margin-bottom:16px">Zyro AI se bolo: "Ek neon cyberpunk bike ki photo bana do"</div>' +
+      '<button type="button" onclick="closeZyroAICreationsModal();startNewZyroAIChat();" style="padding:10px 18px;border-radius:12px;border:none;background:linear-gradient(135deg,#06b6d4,#a855f7);color:#fff;font-weight:800;cursor:pointer">✨ Create First AI Image</button>' +
+    '</div>';
+  } else {
+    body.innerHTML = '<div class="zai-creations-grid">' + creations.map((c, idx) => {
+      const waText = encodeURIComponent("Dekho ye AI image maine Zyro Play par banayi hai! 🔥\n" + (/^https?:\/\//i.test(c.url) ? c.url : "https://upcomedyhub.github.io"));
+      return '<div class="zai-creation-item">' +
+        '<img class="zai-creation-thumb" src="' + escapeAttr(c.url) + '" alt="AI Creation" loading="lazy" onclick="openChatLightbox(this.src)">' +
+        '<div class="zai-creation-meta">' +
+          '<div class="zai-creation-title" title="' + escapeAttr(c.chatTitle) + '">' + escapeHtml(c.chatTitle) + '</div>' +
+          '<div class="zai-creation-btns">' +
+            '<button type="button" class="zai-creation-mini" data-dl-url="' + escapeAttr(c.url) + '" data-dl-name="zyro_art_' + idx + '" onclick="downloadZyroAIImage(this)" title="Download">⬇️</button>' +
+            '<a class="zai-creation-mini wa" href="https://wa.me/?text=' + waText + '" target="_blank" rel="noopener noreferrer" title="WhatsApp Share">📲</a>' +
+            '<button type="button" class="zai-creation-mini" onclick="openCreationSourceChat(\'' + escapeAttr(c.chatId) + '\')" title="Open Chat">💬</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join("") + '</div>';
+  }
+  modal.classList.add("show");
+}
+window.openZyroAICreationsModal = openZyroAICreationsModal;
+
+function closeZyroAICreationsModal(){
+  const modal = document.getElementById("zyroAiCreationsModal");
+  if (modal) modal.classList.remove("show");
+}
+window.closeZyroAICreationsModal = closeZyroAICreationsModal;
+
+function openCreationSourceChat(chatId){
+  closeZyroAICreationsModal();
+  if (typeof selectZyroAIChat === "function" && chatId) {
+    selectZyroAIChat(chatId);
+  }
+  if (window.innerWidth <= 768 && typeof toggleZyroAISidebar === "function") {
+    toggleZyroAISidebar(false);
+  }
+}
+window.openCreationSourceChat = openCreationSourceChat;
+
+let _zyroDeepLinkHandled = false;
+async function handleZyroIncomingDeepLinks(){
+  if (_zyroDeepLinkHandled) return;
+  const params = new URLSearchParams(window.location.search || "");
+  const reelId = (params.get("reel") || "").trim();
+  const userHandleRaw = (params.get("user") || params.get("u") || "").trim();
+  const postId = (params.get("post") || "").trim();
+  const refCodeRaw = (params.get("ref") || "").trim().toUpperCase();
+
+  // ?ref=ZYRO-XXXXXX (capture pending referral code & prompt Coin Wallet)
+  if (/^ZYRO-[A-Z0-9]{4,12}$/.test(refCodeRaw)) {
+    try {
+      if (!isZyroReferralClaimed() && refCodeRaw !== getMyZyroReferralCode()) {
+        localStorage.setItem(ZYRO_REF_PENDING_KEY, refCodeRaw);
+        syncReferralUI();
+        showToast("🎁 Invite code " + refCodeRaw + " mila! Coin Wallet khol kar +200 Coins claim karein.");
+      }
+    } catch (e) {}
+  }
+
+  if (!reelId && !userHandleRaw && !postId) return;
+  _zyroDeepLinkHandled = true;
+
+  // ?reel=ID
+  if (reelId) {
+    let tries = 0;
+    const openWhenReady = () => {
+      if (typeof window.openReelViewer === "function") {
+        window.openReelViewer(reelId);
+        return;
+      }
+      if (++tries < 12) setTimeout(openWhenReady, 400);
+    };
+    openWhenReady();
+    return;
+  }
+
+  // ?user=@handle or ?u=handle
+  if (userHandleRaw) {
+    const cleanHandle = userHandleRaw.replace(/^@+/, "").trim().toLowerCase();
+    if (!cleanHandle) return;
+    let tries = 0;
+    const lookupProfile = async () => {
+      if (typeof db === "undefined" || !db || typeof showUserProfileModal !== "function") {
+        if (++tries < 12) setTimeout(lookupProfile, 400);
+        return;
+      }
+      try {
+        // 1. Exact username query
+        const qSnap = await db.collection("publicProfiles").where("username", "==", cleanHandle).limit(1).get();
+        if (!qSnap.empty) {
+          const doc = qSnap.docs[0];
+          showUserProfileModal({ uid: doc.id, ...doc.data() });
+          return;
+        }
+        // 2. Fallback: raw case or UID doc lookup
+        const docSnap = await db.collection("publicProfiles").doc(userHandleRaw.replace(/^@+/, "")).get();
+        if (docSnap.exists) {
+          showUserProfileModal({ uid: docSnap.id, ...docSnap.data() });
+          return;
+        }
+        showToast("👤 @" + cleanHandle + " profile nahi mili");
+      } catch (e) {
+        console.warn("Deep link profile lookup failed:", e);
+      }
+    };
+    lookupProfile();
+    return;
+  }
+
+  // ?post=ID
+  if (postId) {
+    let tries = 0;
+    const lookupPost = async () => {
+      if (typeof db === "undefined" || !db || typeof window.openPostViewer !== "function") {
+        if (++tries < 12) setTimeout(lookupPost, 400);
+        return;
+      }
+      try {
+        const snap = await db.collection("user_posts").doc(postId).get();
+        if (snap.exists) {
+          window.openPostViewer({ id: snap.id, ...snap.data() });
+        } else {
+          showToast("📭 Ye post ab available nahi hai");
+        }
+      } catch (e) {
+        console.warn("Deep link post lookup failed:", e);
+      }
+    };
+    lookupPost();
+  }
+}
+window.addEventListener("load", () => {
+  setTimeout(handleZyroIncomingDeepLinks, 700);
+  setTimeout(() => { if (typeof syncCoinsUI === "function") syncCoinsUI(); }, 400);
+  setTimeout(() => { if (typeof updateZyroCreationsCountBadge === "function") updateZyroCreationsCountBadge(); }, 600);
+});
 
 let currentGiftRecipient = "Cobra The God";
 let currentGiftContext = "feed";
@@ -32392,7 +33970,7 @@ function getDefaultSeededPolls(){
       userId: "upcomedyhub_official",
       authorName: "UP Comedy Hub",
       authorUsername: "upcomedyhub",
-      authorPhoto: "IMG_20260917_172912.jpg",
+      authorPhoto: "zyro-z-logo-192.png",
       location: "Lucknow, UP",
       caption: "Vote karo aur dekho live results! 👇🔥",
       pollData: {
@@ -32412,7 +33990,7 @@ function getDefaultSeededPolls(){
       userId: "zyro_creator_club",
       authorName: "Zyro Comedy Stage",
       authorUsername: "zyrostage",
-      authorPhoto: "IMG_20260917_172912.jpg",
+      authorPhoto: "zyro-z-logo-192.png",
       location: "Varanasi, UP",
       caption: "Raat ke 9 baje Live Open Mic ke liye best vibe kaunsi hai? 🎤✨",
       pollData: {
@@ -32559,7 +34137,7 @@ function buildInteractivePollCardHTML(post, isCompactModal = false){
   const authorHeaderHtml = isCompactModal ? "" : `
     <div class="zyro-poll-author-row">
       <div class="zyro-poll-author-left">
-        <img src="${escapeAttr(post.authorPhoto || "IMG_20260917_172912.jpg")}" alt="" class="zyro-poll-avatar" onerror="this.src='IMG_20260917_172912.jpg'">
+        <img src="${escapeAttr(post.authorPhoto || "zyro-z-logo-192.png")}" alt="" class="zyro-poll-avatar" onerror="this.src='zyro-z-logo-192.png'">
         <div class="zyro-poll-author-meta">
           <div class="zyro-poll-author-name">${escapeHtml(post.authorName || "Comedy Creator")}</div>
           <div class="zyro-poll-submeta">${escapeHtml(post.location || "Zyro Play")} · ${escapeHtml(poll.duration || "7 Days")}</div>
@@ -32715,7 +34293,7 @@ async function renderCommunityPollsFeed(){
               userId: d.userId || "",
               authorName: d.authorName || "Creator",
               authorUsername: d.authorUsername || "creator",
-              authorPhoto: d.authorPhoto || "IMG_20260917_172912.jpg",
+              authorPhoto: d.authorPhoto || "zyro-z-logo-192.png",
               location: d.location || "Zyro Play",
               caption: d.caption || "",
               pollData: d.pollData

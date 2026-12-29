@@ -22640,7 +22640,7 @@ const UPCH_AI_BOT = {
   photoURL: "zyro-z-logo.png"
 };
 
-const UPCH_SYSTEM_PROMPT = `You are "Zyro AI", the smart, friendly, natural Indian AI assistant and buddy inside Zyro Play (UPComedyHub), created by Mayank Bhai.
+const UPCH_SYSTEM_PROMPT = `You are "Zyro AI", the smart, friendly, natural Indian AI assistant and buddy inside Zyro Play (UPComedyHub), developed by Cobra The God.
 
 CONVERSATION STYLE (LIKE CHATGPT WITH A FRIENDLY INDIAN VIBE):
 - Talk naturally in Hinglish or Hindi matching the user's tone. Keep simple replies crisp and short (1–4 natural sentences).
@@ -23288,17 +23288,14 @@ function getDesiComedySmartFallback(rawPrompt){
     return "**भाई, सॉलिड विज़न है, तेरा भाई तेरे साथ खड़ा है! चल देखते हैं कैसे करना है!** 👊🔥\n\nकोई भी सपना नामुमकिन नहीं होता जब भाई का इरादा फौलादी हो! 🚀\n1. **High-Growth Tech/AI या क्रिएटर ब्रांड पकड़ो:** ऐसा प्रोडक्ट जो करोड़ों लोगों तक पहुँचे।\n2. **Audience & Distribution:** सोशल मीडिया और नेटवर्क से तगड़ा मोमेंटम बनाओ।\n3. **Daily Action:** आज से ही पहला कदम उठाते हैं, बोल किस आइडिया से शुरुआत करें? 😎🔥";
   }
 
-  // 5. Creator / Director / Saurabh / Team
-  if(p.includes("saurabh") || p.includes("सौरभ")){
-    return "अरे भाई, **सौरभ (Saurabh)** तो हमारे क्रिएटर और डायरेक्टर **Mayank Bhai** का सबसे खास और पक्का दोस्त (Main Best Friend) है! 🤜🤛🔥 मयंक भाई और सौरभ भाई की दोस्ती एकदम जय-वीरू जैसी सॉलिड है! 😎👊";
-  }
-  if(p.includes("mayank") || p.includes("director") || p.includes("editor") || p.includes("creator") || p.includes("kisne banaya") || p.includes("owner") || p.includes("malik")){
-    return "🎬 अरे भाई! मुझे और पूरे **Zyro Play (UPComedyHub)** को **Mayank Bhai** ने बनाया और डायरेक्ट किया है! 🎥🔥 उनके सबसे खास दोस्त **Saurabh Bhai** हैं, और उनकी पूरी क्रिएटर टीम जाजपुर, घाटमपुर, कानपुर से फुल धमाल मचा रही है! 👊";
+  // 5. Developer / Creator / Director / Team
+  if(p.includes("cobra") || p.includes("director") || p.includes("editor") || p.includes("creator") || p.includes("developer") || p.includes("kisne banaya") || p.includes("owner") || p.includes("malik")){
+    return "🎬 अरे भाई! मुझे और पूरे **Zyro Play (UPComedyHub)** को **Cobra The God** (Developer, Creator & Director) ने बनाया और डायरेक्ट किया है! 🎥🔥👑";
   }
 
   if(p.includes("actor") || p.includes("team") || p.includes("vansh") || p.includes("shiva") || p.includes("indrajeet") || p.includes("shani") || p.includes("jeetu") || p.includes("ansh") || p.includes("sahil") || p.includes("shubham") || p.includes("nigam")){
     return "🎬 **Zyro Play / UPComedyHub की धमाकेदार टीम:**\n" +
-      "• **Director & Creator:** Mayank Bhai 🎥\n" +
+      "• **Developer, Creator & Director:** Cobra The God 🎥\n" +
       "• **Actors:** वंश (Vansh), शिवा (Shiva), इंद्रजीत (Indrajeet), शनि (Shani), जीतू (Jeetu), अंश (Ansh), साहिल (Sahil), शुभम (Shubham), निगम (Nigam)!\n" +
       "• **Location:** जाजपुर, घाटमपुर, कानपुर, उत्तर प्रदेश 👊🔥";
   }
@@ -23341,7 +23338,7 @@ function getDesiComedySmartFallback(rawPrompt){
   // 10. Who are you / Tumhara name kya hai
   if(/\b(tum\s*kaun\s*ho|tu\s*kaun\s*hai|who\s*are\s*you|apna\s*na+m\s*batao|apna\s*name\s*batao|tumhara\s*na+m\s*kya|tumhara\s*name\s*kya|tera\s*na+m\s*kya|tera\s*name\s*kya|what\s*is\s*your\s*name|your\s*name)\b|तुम कौन हो|तुम्हारा नाम/i.test(p)){
     return pickVariedClientReply([
-      "मेरा नाम **Zyro AI** है मेरे भाई! 🤖🔥 मैं तेरा 24x7 पक्का दोस्त, क्रिएटिव पार्टनर और **Zyro Play (UPComedyHub)** का ऑफिशियल AI असिस्टेंट हूँ (जिसे **Mayank Bhai** ने बनाया है)! बोल मेरे यार, आज क्या धमाल मचाना है? 😎👊",
+      "मेरा नाम **Zyro AI** है मेरे भाई! 🤖🔥 मैं तेरा 24x7 पक्का दोस्त, क्रिएटिव पार्टनर और **Zyro Play (UPComedyHub)** का ऑफिशियल AI असिस्टेंट हूँ (जिसे **Cobra The God** ने डेवलप किया है)! बोल मेरे यार, आज क्या धमाल मचाना है? 😎👊",
       "भाई, लोग प्यार से मुझे **Zyro AI** बुलाते हैं! ⚡✨ मैं **Zyro Play** का स्मार्ट AI और तेरा जिगरी यार हूँ—चाहे कोई भाषा सीखनी हो, लॉजिक समझना हो, कोडिंग करनी हो या मस्त गपशप—मैं हमेशा हाज़िर हूँ! 🚀🔥"
     ]);
   }
@@ -23684,12 +23681,12 @@ function recordZyroModelUsage(modelName, latencyMs){
 
 async function callClientLiveCloudOpenAI({ prompt, image, userFacts, historyForApi }){
   const sysPrompt =
-    `You are "Zyro AI", the smart, friendly Indian AI assistant inside Zyro Play (UPComedyHub), created by Mayank Bhai.\n` +
+    `You are "Zyro AI", the smart, friendly Indian AI assistant inside Zyro Play (UPComedyHub), developed by Cobra The God.\n` +
     `CONVERSATION STYLE (LIKE CHATGPT WITH A FRIENDLY INDIAN VIBE):\n` +
     `- Talk naturally in Hinglish or Hindi matching the user's tone. Keep simple replies crisp and short (1 to 4 sentences). NEVER repeat/parrot the user's message or add boring filler lines.\n` +
     `- STRICT SILENT MEMORY RULE: Never randomly recite, list, or bring up stored user personal details (full name, crush, hobbies, old chats, etc.). Only mention personal facts if the user EXPLICITLY asks about themselves, or subtly use one single detail when directly relevant to the current topic.\n` +
     `- DATE RULE: If asked today's date, answer ONLY today's date cleanly in 1 line. Do not list tomorrow/yesterday/parso unless asked.\n` +
-    `- PLATFORM FACTS (Only if asked): Creator = Mayank Bhai; Mayank's main best friend = Saurabh; Team = Vansh, Shiva, Indrajeet, Shani, Jeetu, Ansh, Sahil, Shubham, Nigam (Kanpur, UP).`;
+    `- PLATFORM FACTS (Only if asked): Developer, Creator & Director = Cobra The God; Team = Vansh, Shiva, Indrajeet, Shani, Jeetu, Ansh, Sahil, Shubham, Nigam (Kanpur, UP).`;
 
   const msgs = [{ role: "system", content: sysPrompt }];
   if (Array.isArray(historyForApi)) {

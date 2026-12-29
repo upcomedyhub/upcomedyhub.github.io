@@ -75,7 +75,7 @@ app.use((req, res, next) => {
 // UPComedyHub AI SYSTEM PROMPT
 // =====================================================
 
-const UPCH_SYSTEM_PROMPT = `You are "Zyro AI", the smart, friendly, natural Indian AI assistant and buddy inside Zyro Play (UPComedyHub), created by Mayank Bhai.
+const UPCH_SYSTEM_PROMPT = `You are "Zyro AI", the smart, friendly, natural Indian AI assistant and buddy inside Zyro Play (UPComedyHub), developed by Cobra The God.
 
 CONVERSATION STYLE (CRITICAL — LIKE CHATGPT WITH A FRIENDLY INDIAN VIBE):
 - Talk naturally in Hinglish or Hindi (matching the user's language and tone). Be warm, witty, and genuinely helpful—NOT over-dramatic or repetitive.
@@ -109,8 +109,8 @@ BUILT-IN CAPABILITIES & SELF-AWARENESS (CRITICAL — NEVER DENY THESE!):
 
 PLATFORM & SAFETY RULES (ONLY WHEN RELEVANT OR ASKED):
 - Do NOT randomly mention UPComedyHub/Zyro Play or the team unless asked.
-- App Identity: This app is **Zyro Play (UPComedyHub)**, created & developed by **Mayank Bhai**. If the user asks who developed this app, what this app's name is, or says "Main is app ka developer hun", answer naturally and warmly in Hinglish like a real buddy (never repeat a robotic canned template).
-- Team info (only if asked): Creator & Director = Mayank Bhai; Mayank's best friend = Saurabh; Team = वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम, निगम (Jajpur, Ghatampur, Kanpur, UP).
+- App Identity: This app is **Zyro Play (UPComedyHub)**, developed, created & directed by **Cobra The God**. If the user asks who developed, created, or directed this app, answer naturally and warmly in Hinglish praising **Cobra The God** (never mention the old name Mayank as creator/director).
+- Team info (only if asked): Developer, Creator & Director = Cobra The God; Team = वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम, निगम (Jajpur, Ghatampur, Kanpur, UP).
 - Stay safe and refuse harmful/abusive/illegal requests politely.`;
 
 // =====================================================
@@ -406,7 +406,7 @@ function getDesiComedyReply(rawText) {
   // 5b. What is your name / Who are you ("Tumhara name kya hai", "Tera naam kya hai", "Tum kaun ho")
   if (/\b(tumhara\s*name|tumhara\s*naam|tumhara\s*nam|tera\s*name|tera\s*naam|tera\s*nam|apna\s*name|apna\s*naam|apna\s*nam|what\s*is\s*your\s*name|your\s*name|tum\s*kaun\s*ho|tu\s*kaun\s*hai|who\s*are\s*you)\b|तुम्हारा नाम|तेरा नाम|तुम कौन हो/i.test(text)) {
     return pickVariedReply([
-      'मेरा नाम **Zyro AI** है मेरे भाई! 🤖🔥 मैं तेरा पक्का दोस्त और **Zyro Play (UPComedyHub)** का ऑफिशियल स्मार्ट AI असिस्टेंट हूँ (जिसे **Mayank Bhai** ने बनाया है)। बोल मेरे यार, आज क्या धमाल मचाना है? 😎👊',
+      'मेरा नाम **Zyro AI** है मेरे भाई! 🤖🔥 मैं तेरा पक्का दोस्त और **Zyro Play (UPComedyHub)** का ऑफिशियल स्मार्ट AI असिस्टेंट हूँ (जिसे **Cobra The God** ने डेवलप किया है)। बोल मेरे यार, आज क्या धमाल मचाना है? 😎👊',
       'भाई, प्यार से सब मुझे **Zyro AI** बुलाते हैं! ⚡😎 मैं तेरा 24x7 ब्रो, कोडिंग पार्टनर और क्रिएटिव दोस्त हूँ। बता आज क्या प्लान है? 🚀🔥'
     ]);
   }
@@ -481,16 +481,16 @@ function getDesiComedyReply(rawText) {
 
   // 11. Developer / Creator / Team / Location
   if (/(?:upcomedyhub|zyro).*developer|developer.*(?:upcomedyhub|zyro)|creator.*zyro|zyro.*kisne banaya|tumhe kisne banaya|kisne banaya/i.test(text)) {
-    return 'भाई, मुझे और इस पूरे प्लेटफॉर्म को **Mayank Bhai** (Creator & Director) ने बनाया है! 🎬🔥👊';
+    return 'भाई, मुझे और इस पूरे **Zyro Play** प्लेटफॉर्म को **Cobra The God** (Developer, Creator & Director) ने बनाया है! 🎬🔥👊';
   }
-  if (/mayank.*friend|friend.*mayank|main dost.*mayank|main friend.*mayank|saurabh/i.test(text)) {
-    return 'Mayank Bhai के सबसे खास और main दोस्त **Saurabh** हैं भाई! 👊😎';
+  if (/cobra.*god|who is cobra/i.test(text)) {
+    return '**Cobra The God** ही **Zyro Play (UPComedyHub)** के Developer, Creator और Director हैं भाई! 🔥👑';
   }
   if (/(?:upcomedyhub|zyro).*director|director.*(?:upcomedyhub|zyro)/i.test(text)) {
-    return 'Zyro Play (UPComedyHub) के director **Mayank Bhai** हैं! 🎬🔥';
+    return 'Zyro Play (UPComedyHub) के Developer और Director **Cobra The God** हैं! 🎬🔥';
   }
   if (/(?:upcomedyhub|zyro).*team|team.*(?:upcomedyhub|zyro)|actors.*(?:upcomedyhub|zyro)|(?:upcomedyhub|zyro).*actors/i.test(text)) {
-    return `Zyro Play की टीम में ये धुरंधर कलाकार हैं भाई: 🔥\n\n🎬 **Director & Creator:** Mayank Bhai\n🎭 **Actors:** वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम और निगम।\n📍 **Location:** जाजपुर, घाटमपुर, कानपुर, उत्तर प्रदेश 👊`;
+    return `Zyro Play की टीम में ये धुरंधर कलाकार हैं भाई: 🔥\n\n🎬 **Developer, Creator & Director:** Cobra The God\n🎭 **Actors:** वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम और निगम।\n📍 **Location:** जाजपुर, घाटमपुर, कानपुर, उत्तर प्रदेश 👊`;
   }
   if (/kahan ke ho|location|address|kanpur|ghatampur|jajpur/i.test(text)) {
     return 'भाई, हमारी टीम की लोकेशन **जाजपुर, घाटमपुर, कानपुर, उत्तर प्रदेश** है! 📍🔥 कनपुरिया स्वैग एकदम असली है! 😎';
@@ -595,9 +595,36 @@ async function getGoogleGenAIClass() {
   return sdk.GoogleGenAI;
 }
 
-// Smart Gemini Client Builder: ALWAYS tries Standard AI Studio FIRST (works with AQ. & AIza keys without 403 Vertex disabled errors!), Vertex Express as secondary fallback!
+// Smart Gemini Client Builder: Standard AI Studio FIRST, Vertex Express secondary (auto-skipped for 60m if 403 disabled).
+// Plus automatic 429 quota cooldown so backup-only Gemini never slows down normal chats.
 const GEMINI_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
 const GEMINI_VISION_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
+
+let geminiQuotaCooldownUntil = 0;
+let geminiSearchCooldownUntil = 0;
+let vertexExpressDisabledUntil = 0;
+
+function isGeminiInCooldown() {
+  return Date.now() < geminiQuotaCooldownUntil;
+}
+function isGeminiSearchInCooldown() {
+  return Date.now() < geminiSearchCooldownUntil || isGeminiInCooldown();
+}
+function recordGeminiError(err, opts = {}) {
+  const msg = String(err?.message || err || '');
+  const now = Date.now();
+  if (opts.isVertex && /\b403\b|has not been used|is disabled|PERMISSION_DENIED/i.test(msg)) {
+    vertexExpressDisabledUntil = now + 60 * 60 * 1000;
+    return;
+  }
+  if (/\b429\b|RESOURCE_EXHAUSTED|exceeded your current quota|rate limit/i.test(msg)) {
+    if (opts.isSearch) {
+      geminiSearchCooldownUntil = now + 30 * 60 * 1000;
+    } else {
+      geminiQuotaCooldownUntil = now + 10 * 60 * 1000;
+    }
+  }
+}
 
 async function createGeminiClientBundle(apiKey) {
   if (!apiKey) return { primary: null, clients: [], isAQKey: false, Type: null };
@@ -614,8 +641,8 @@ async function createGeminiClientBundle(apiKey) {
     }));
   } catch (e) {}
 
-  // Secondary fallback for AQ. keys if project has Vertex AI Express enabled
-  if (isAQKey) {
+  // Secondary fallback for AQ. keys if project has Vertex AI Express enabled (skip if recently returned 403 disabled)
+  if (isAQKey && Date.now() >= vertexExpressDisabledUntil) {
     try {
       clients.push(new sdk.GoogleGenAI({
         vertexai: true,
@@ -1631,19 +1658,91 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history, preRewrittenQ
     } catch (e) {}
   })();
 
-  await Promise.allSettled([newsTask, wikiTask, ddgTask]);
+  // 4. Optional Free Google-Style Web Search Boosters (automatically activate if env var is set on Vercel!)
+  const serperSnippets = [];
+  const serperSources = [];
+  const serperKey = cleanText(process.env.SERPER_API_KEY || '', 400);
+  const serperTask = (!isTopNews && serperKey) ? (async () => {
+    try {
+      const sRes = await fetchWithTimeout(
+        'https://google.serper.dev/search',
+        {
+          method: 'POST',
+          headers: { 'X-API-KEY': serperKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ q: searchQuery, gl: 'in', hl: 'en', num: 5 })
+        },
+        3500
+      );
+      if (sRes && sRes.ok) {
+        const sJson = await sRes.json().catch(() => null);
+        const organic = Array.isArray(sJson?.organic) ? sJson.organic : [];
+        const lines = [];
+        for (const item of organic) {
+          const t = cleanText(item?.title || '', 120);
+          const u = String(item?.link || '').trim();
+          const sn = cleanText(item?.snippet || '', 220);
+          if (!t || !u || isSpamNewsItem(t, '', u)) continue;
+          lines.push(`${t}: ${sn}`);
+          if (!seenUrls.has(u) && serperSources.length < 4) {
+            seenUrls.add(u);
+            serperSources.push({ title: cleanText(t, 90), url: u, site: normalizeSourceSite(u, ''), kind: 'web' });
+          }
+        }
+        if (lines.length) {
+          serperSnippets.push(`Live Google Web Results (${new Date().toISOString().slice(0, 10)}):\n- ${lines.join('\n- ')}`);
+        }
+      }
+    } catch (e) {}
+  })() : Promise.resolve();
+
+  const tavilyKey = cleanText(process.env.TAVILY_API_KEY || '', 400);
+  const tavilyTask = (!isTopNews && tavilyKey && !serperKey) ? (async () => {
+    try {
+      const tRes = await fetchWithTimeout(
+        'https://api.tavily.com/search',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ api_key: tavilyKey, query: searchQuery, max_results: 4, include_answer: true })
+        },
+        3800
+      );
+      if (tRes && tRes.ok) {
+        const tJson = await tRes.json().catch(() => null);
+        const results = Array.isArray(tJson?.results) ? tJson.results : [];
+        const lines = [];
+        if (tJson?.answer) lines.push(cleanText(tJson.answer, 320));
+        for (const item of results) {
+          const t = cleanText(item?.title || '', 120);
+          const u = String(item?.url || '').trim();
+          const sn = cleanText(item?.content || '', 200);
+          if (!t || !u || isSpamNewsItem(t, '', u)) continue;
+          lines.push(`${t}: ${sn}`);
+          if (!seenUrls.has(u) && serperSources.length < 4) {
+            seenUrls.add(u);
+            serperSources.push({ title: cleanText(t, 90), url: u, site: normalizeSourceSite(u, ''), kind: 'web' });
+          }
+        }
+        if (lines.length) {
+          serperSnippets.push(`Live Web Search Results (${new Date().toISOString().slice(0, 10)}):\n- ${lines.join('\n- ')}`);
+        }
+      }
+    } catch (e) {}
+  })() : Promise.resolve();
+
+  await Promise.allSettled([newsTask, wikiTask, ddgTask, serperTask, tavilyTask]);
 
   // Smart combiner:
-  // - Pure time-sensitive news/CM/politics (non-movie/non-fullname): trust fresh Google News ONLY so stale Wikipedia doesn't contradict!
-  // - Movies, releases, full names, bios, factual queries: combine Google News + Wikipedia cleanly!
+  // - Pure time-sensitive news/CM/politics (non-movie/non-fullname): trust fresh Web/Google News ONLY so stale Wikipedia doesn't contradict!
+  // - Movies, releases, full names, bios, factual queries: combine Web + Google News + Wikipedia cleanly!
   let combinedBrief = '';
   let combinedSources = [];
-  if (timeSensitive && !entityOrMovie && newsSnippets.length > 0) {
-    combinedBrief = newsSnippets.join('\n\n').slice(0, 2200);
-    combinedSources = newsSources.slice(0, 4);
+  if (timeSensitive && !entityOrMovie && (serperSnippets.length > 0 || newsSnippets.length > 0)) {
+    combinedBrief = [...serperSnippets, ...newsSnippets].join('\n\n').slice(0, 2400);
+    combinedSources = [...serperSources.slice(0, 3), ...newsSources.slice(0, 3)].slice(0, 4);
   } else {
-    combinedBrief = [...newsSnippets, ...wikiSnippets, ...ddgSnippets].join('\n\n').slice(0, 2600);
-    combinedSources = [...newsSources.slice(0, 3), ...wikiSources.slice(0, 2), ...ddgSources.slice(0, 1)].slice(0, 5);
+    combinedBrief = [...serperSnippets, ...newsSnippets, ...wikiSnippets, ...ddgSnippets].join('\n\n').slice(0, 2800);
+    combinedSources = [...serperSources.slice(0, 2), ...newsSources.slice(0, 3), ...wikiSources.slice(0, 2), ...ddgSources.slice(0, 1)].slice(0, 5);
   }
 
   // Save verified live result in Phase 2 Fact Cache (24h TTL)
@@ -1654,42 +1753,51 @@ async function fetchFreeLiveWebSearchSnippets(promptText, history, preRewrittenQ
   return { brief: combinedBrief, sources: combinedSources, query: searchQuery };
 }
 
-// AGENT 1: Live Researcher (Gemini with Live Google Search Grounding -> Free Dual Google News + Wikipedia Backup)
+// AGENT 1: Live Researcher (FREE Google News + Wikipedia + DuckDuckGo + optional Serper/Tavily FIRST; Gemini is backup-only!)
 async function runAgent1GeminiLiveResearcher({ prompt, geminiClients, needWebSearch, history }) {
-  const clientList = Array.isArray(geminiClients) ? geminiClients.filter(Boolean) : [];
-  const recentCtx = Array.isArray(history) && history.length
-    ? history.slice(-3).map(h => `${h.role === 'user' ? 'User' : 'AI'}: ${cleanText(h.text || h?.parts?.[0]?.text || '', 200)}`).join('\n')
-    : '';
-  const searchPrompt = `${recentCtx ? `Recent conversation:\n${recentCtx}\n\n` : ''}Use live Google Search right now to verify and extract concise, up-to-date, accurate real-time facts (under 140 words) for today to answer: "${cleanText(prompt, 800)}"`;
-
-  for (const client of clientList) {
-    for (const m of GEMINI_TEXT_MODELS) {
-      try {
-        const config = { temperature: 0.2 };
-        if (needWebSearch) {
-          config.tools = [{ googleSearch: {} }];
-        }
-        const res = await client.models.generateContent({
-          model: m,
-          contents: searchPrompt,
-          config
-        });
-        const text = cleanText(res?.text || '', 1800);
-        if (text) {
-          return {
-            brief: text,
-            sources: extractGeminiGroundingSources(res),
-            query: prompt
-          };
-        }
-      } catch (e) {
-        console.warn(`Agent 1 (${m}) notice:`, e?.message || e);
-      }
+  if (needWebSearch) {
+    const freeResult = await fetchFreeLiveWebSearchSnippets(prompt, history);
+    if (freeResult && freeResult.brief) {
+      return freeResult;
     }
   }
 
-  if (needWebSearch) {
-    return await fetchFreeLiveWebSearchSnippets(prompt, history);
+  // Backup-only Gemini search grounding (skipped automatically during 429 cooldown)
+  const clientList = (!isGeminiSearchInCooldown() && Array.isArray(geminiClients)) ? geminiClients.filter(Boolean) : [];
+  if (clientList.length) {
+    const recentCtx = Array.isArray(history) && history.length
+      ? history.slice(-3).map(h => `${h.role === 'user' ? 'User' : 'AI'}: ${cleanText(h.text || h?.parts?.[0]?.text || '', 200)}`).join('\n')
+      : '';
+    const searchPrompt = `${recentCtx ? `Recent conversation:\n${recentCtx}\n\n` : ''}Use live Google Search right now to verify and extract concise, up-to-date, accurate real-time facts (under 140 words) for today to answer: "${cleanText(prompt, 800)}"`;
+
+    for (let ci = 0; ci < clientList.length; ci++) {
+      const client = clientList[ci];
+      for (const m of GEMINI_TEXT_MODELS) {
+        try {
+          const config = { temperature: 0.2 };
+          if (needWebSearch) {
+            config.tools = [{ googleSearch: {} }];
+          }
+          const res = await client.models.generateContent({
+            model: m,
+            contents: searchPrompt,
+            config
+          });
+          const text = cleanText(res?.text || '', 1800);
+          if (text) {
+            return {
+              brief: text,
+              sources: extractGeminiGroundingSources(res),
+              query: prompt
+            };
+          }
+        } catch (e) {
+          recordGeminiError(e, { isVertex: ci > 0, isSearch: needWebSearch });
+          console.warn(`Agent 1 backup (${m}) notice:`, e?.message || e);
+          if (isGeminiSearchInCooldown()) break;
+        }
+      }
+    }
   }
   return { brief: '', sources: [], query: '' };
 }
@@ -2275,8 +2383,8 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     const photoPrompt = cleanText(prompt, 3000) ||
       'इस फोटो को ध्यान से देखो। अगर इसमें कोई सवाल, होमवर्क, टेक्स्ट या स्क्रीनशॉट/प्रॉब्लम है तो साफ और आसान Hinglish में मदद/सॉल्व करो। अगर यह सेल्फी या नॉर्मल फोटो है तो दोस्त की तरह नेचुरल और शॉर्ट रिएक्शन दो।';
 
-    // Step V1: Direct Google Gemini Vision (supports AQ. Vertex Express + standard AIza keys)
-    if (geminiClients.length) {
+    // Step V1: Direct Google Gemini Vision (#1 priority for Photo Vision, auto-skipped during 429 cooldown)
+    if (geminiClients.length && !isGeminiInCooldown()) {
       const visionModels = GEMINI_VISION_MODELS;
       const priorTurns = normalizeHistoryForGemini(history ? history.slice(-6) : []);
       const visionContents = [
@@ -2290,7 +2398,9 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         }
       ];
 
-      for (const client of geminiClients) {
+      for (let ci = 0; ci < geminiClients.length; ci++) {
+        const client = geminiClients[ci];
+        if (isGeminiInCooldown()) break;
         for (const vModel of visionModels) {
           try {
             const vConfig = {
@@ -2315,7 +2425,9 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
               };
             }
           } catch (vErr) {
+            recordGeminiError(vErr, { isVertex: ci > 0, isSearch: false });
             console.warn(`Gemini Vision (${vModel}) notice:`, vErr?.message || vErr);
+            if (isGeminiInCooldown()) break;
           }
         }
       }
@@ -2509,25 +2621,10 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
     : UPCH_SYSTEM_PROMPT;
 
   // =====================================================
-  // 1B. DIRECT GEMINI LIVE GOOGLE SEARCH LANE (REAL-TIME FACTS, CM/PM, MOVIES, NEWS, WIKI)
+  // 1B. FREE-FIRST LIVE RESEARCH LANE (Gemini is strictly backup-only so quota is saved for Photo Vision!)
   // =====================================================
-  if (routerLane === 'live_research_3_agent' && geminiClients.length) {
-    try {
-      const liveDirectResult = await runDirectGeminiLiveSearchReply({
-        prompt,
-        geminiClients,
-        contextPrefix,
-        liveAppStateBlock,
-        priorHistory: history,
-        systemInstruction: effectiveSystemPrompt
-      });
-      if (liveDirectResult && liveDirectResult.text) {
-        return liveDirectResult;
-      }
-    } catch (liveErr) {
-      console.warn('Direct Gemini live search lane notice:', liveErr?.message || liveErr);
-    }
-  }
+  // Collect live research ONCE using free Google News + Wikipedia + DuckDuckGo (+ optional Serper/Tavily + 24h Fact Cache)
+  // Gemini search grounding only runs if free search returns empty AND Gemini is not on 429 cooldown.
 
   // If live_research_3_agent is active and Gemini direct search didn't reply, collect live research ONCE (Google News + Wikipedia + Fact Cache)!
   let sharedResearchBrief = '';
@@ -2654,21 +2751,21 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   }
 
   // =====================================================
-  // 3. ULTRA-FAST GEMINI 2.5 FLASH ENGINE (OR LIVE CLOUD OPENAI FALLBACK IF !ai)
+  // 3. GEMINI BACKUP ENGINE (Runs ONLY when Groq & Cloudflare fail; respects 429 cooldown!)
   // =====================================================
-  if (!geminiClients.length) {
+  if (!geminiClients.length || isGeminiInCooldown()) {
     const liveCloudBackup = await callLiveCloudOpenAIFallback();
     if (liveCloudBackup) {
       return liveCloudBackup;
     }
-    throw new Error('Gemini client unavailable');
+    throw new Error(isGeminiInCooldown() ? 'Primary engines unavailable and Gemini is on quota cooldown' : 'Gemini client unavailable');
   }
 
   const priorTurns = normalizeHistoryForGemini(history);
 
   const currentUserParts = [
     {
-      text: `${contextPrefix}${liveAppStateBlock}User Message: ${prompt}`
+      text: `${contextPrefix}${liveAppStateBlock}${sharedResearchBrief ? `[LIVE WEB & WIKIPEDIA SEARCH DATA]\n${sharedResearchBrief}\n[END LIVE WEB SEARCH DATA]\n\n` : ''}User Message: ${prompt}`
     }
   ];
 
@@ -2683,13 +2780,15 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
   const modelsToTry = GEMINI_TEXT_MODELS;
 
   let lastError = null;
-  const useSearch = shouldUseWebSearch(prompt, history);
+  const useSearch = shouldUseWebSearch(prompt, history) && !sharedResearchBrief && !isGeminiSearchInCooldown();
   const fnDeclarations = (!useSearch && appQuery && Type) ? buildZyroFunctionDeclarations(Type) : [];
   const activeSystemInstruction = appQuery
-    ? `${UPCH_SYSTEM_PROMPT}\n\n[ZYRO PLAY APP KNOWLEDGE BASE]\n${JSON.stringify(ZYRO_APP_KNOWLEDGE)}`
-    : UPCH_SYSTEM_PROMPT;
+    ? `${effectiveSystemPrompt}\n\n[ZYRO PLAY APP KNOWLEDGE BASE]\n${JSON.stringify(ZYRO_APP_KNOWLEDGE)}`
+    : effectiveSystemPrompt;
 
-  for (const client of geminiClients) {
+  for (let ci = 0; ci < geminiClients.length; ci++) {
+    const client = geminiClients[ci];
+    if (isGeminiInCooldown()) break;
     for (const model of modelsToTry) {
       try {
         const config = {
@@ -2729,21 +2828,23 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         }
 
         if (text) {
+          const sourcesOut = sharedResearchSources.length ? sharedResearchSources : extractGeminiGroundingSources(response);
           const agentsUsed = useSearch
-            ? ['Agent 1: Gemini Live Search', 'Agent 2: Deep Thinker', 'Agent 3: Quality Verified']
-            : (routerLane === 'coding_deep_2_agent'
-                ? ['Agent 2: Deep Coder', 'Agent 3: Quality Verified']
-                : (collectedActions.length ? ['⚡ Zyro App Intelligence'] : ['⚡ Smart Fast Lane']));
+            ? ['Gemini Backup (Live Search)']
+            : (sharedResearchBrief ? ['Live Web Search', 'Gemini Backup'] : ['Gemini Backup']);
           return {
             text,
             toolActions: collectedActions,
-            pipeline: useSearch ? '3-agent-loop' : 'fast-lane',
+            sources: sourcesOut,
+            pipeline: `gemini-backup-${model}`,
             agentsUsed
           };
         }
       } catch (err) {
         lastError = err;
-        console.warn(`Gemini model ${model} notice:`, err?.message || err);
+        recordGeminiError(err, { isVertex: ci > 0, isSearch: useSearch });
+        console.warn(`Gemini backup ${model} notice:`, err?.message || err);
+        if (isGeminiInCooldown()) break;
       }
     }
   }
@@ -3932,6 +4033,14 @@ app.get('/api/ai/gemini-diag', async (req, res) => {
 
   return res.json({
     keyType: validKey ? (validKey.startsWith('AQ.') ? 'ai_studio_aq' : 'ai_studio_aiza') : 'missing',
+    geminiRole: 'vision_and_backup_only',
+    geminiCooldownActive: isGeminiInCooldown(),
+    geminiSearchCooldownActive: isGeminiSearchInCooldown(),
+    vertexDisabledSkipActive: Date.now() < vertexExpressDisabledUntil,
+    optionalSearchBoosters: {
+      serperConfigured: Boolean(cleanText(process.env.SERPER_API_KEY || '', 100)),
+      tavilyConfigured: Boolean(cleanText(process.env.TAVILY_API_KEY || '', 100))
+    },
     results,
     groq: groqDiag,
     factCacheCount: Object.keys(zyroBrainStore.factCache || {}).length,

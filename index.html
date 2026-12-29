@@ -6672,7 +6672,7 @@ body.dark .zyro-poll-footer {
 
       <div class="ig-edit-field-group">
         <label for="usernameInput">Username</label>
-        <input id="usernameInput" type="text" maxlength="30" autocomplete="off" placeholder="e.g. mayank.123">
+        <input id="usernameInput" type="text" maxlength="30" autocomplete="off" placeholder="e.g. cobra.123">
         <div class="ig-edit-field-hint">3–30 characters. Letters, numbers, underscore (_) and dot (.) only.</div>
       </div>
 
@@ -7866,7 +7866,7 @@ body.dark .zyro-poll-footer {
         <div class="live-stage-stats-row">
           <span class="live-listener-pill">🔴 <span id="liveStageListenersCount">148</span> Live</span>
           <span>•</span>
-          <span style="color:#fbbf24">Host: Mayank</span>
+          <span style="color:#fbbf24">Host: Cobra The God</span>
           <span>•</span>
           <button type="button" onclick="toggleStageSfxMute()" id="stageSfxToggleBtn" style="background:none;border:none;color:#aaa;cursor:pointer;font-size:11px;font-weight:700">🔊 Sound ON</button>
         </div>
@@ -7897,7 +7897,7 @@ body.dark .zyro-poll-footer {
             <img class="speaker-avatar-img user-avatar-live" src="IMG_20260917_172912.jpg" alt="Host">
             <span class="speaker-role-pill host">👑 Host</span>
           </div>
-          <div class="speaker-name">Mayank</div>
+          <div class="speaker-name">Cobra The God</div>
           <div class="speaker-mic-state">🎙️ Speaking</div>
         </div>
         <!-- Comic 2 -->
@@ -7976,7 +7976,7 @@ body.dark .zyro-poll-footer {
           <span id="stageMicIcon">🎙️</span> <span id="stageMicText">Mute</span>
         </button>
 
-        <button type="button" class="stage-action-btn gift-stage-btn" onclick="openGiftSheet('Mayank', 'live_stage')">
+        <button type="button" class="stage-action-btn gift-stage-btn" onclick="openGiftSheet('Cobra The God', 'live_stage')">
           <span>🎁</span> <span>Gift Host</span>
         </button>
 
@@ -8086,7 +8086,7 @@ body.dark .zyro-poll-footer {
         <button type="button" class="btn" onclick="claimDailyCoinBonus()" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:12px;border-radius:14px;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
           <span>🎁</span> <span>Claim Daily Bonus (+100 Coins)</span>
         </button>
-        <button type="button" onclick="closeCoinWallet();openGiftSheet('Mayank','wallet')" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;padding:12px;border-radius:14px;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
+        <button type="button" onclick="closeCoinWallet();openGiftSheet('Cobra The God','wallet')" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;padding:12px;border-radius:14px;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
           <span>🎁</span> <span>Send Gift to Creator</span>
         </button>
         <button type="button" onclick="closeCoinWallet()" style="background:rgba(255,255,255,0.08);color:#ccc;border:none;padding:10px;border-radius:12px;font-weight:700;cursor:pointer">
@@ -8102,7 +8102,7 @@ body.dark .zyro-poll-footer {
   <div class="gift-celebration-banner" id="giftCelebrationBanner">
     <div style="font-size:48px;margin-bottom:6px" id="giftCelebrationEmoji">🥟</div>
     <div style="font-size:18px;font-weight:900;color:#fbbf24;margin-bottom:4px" id="giftCelebrationTitle">Kanpuria Samosa Bheja Gaya!</div>
-    <div style="font-size:13px;color:#eee" id="giftCelebrationSubtitle">Mayank ne support kiya @upcomedyhub ko!</div>
+    <div style="font-size:13px;color:#eee" id="giftCelebrationSubtitle">Cobra The God ne support kiya @upcomedyhub ko!</div>
   </div>
 </div>
 
@@ -8200,8 +8200,34 @@ body.dark .zyro-poll-footer {
           <svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
           <span id="logoutBtnText">Log out</span>
         </button>
+        <button type="button" id="deleteAccountBtn" onclick="openDeleteAccountModal()" style="width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.1);color:#f87171;font-weight:800;font-size:13.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
+          <svg style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+          <span>Delete Account</span>
+        </button>
       </div>
     </div>
+
+<!-- Permanent Account Deletion Modal (Google Play Mandatory In-App Flow) -->
+<div class="zyro-sheet-overlay" id="zyroDeleteAccountModal" onclick="if(event.target===this)closeDeleteAccountModal()" style="z-index:10050">
+  <div class="zyro-sheet-card" style="max-width:420px;border:1px solid rgba(239,68,68,0.35);background:#0c0f1a">
+    <div class="zyro-sheet-header" style="border-bottom:1px solid rgba(255,255,255,0.08)">
+      <h3 class="zyro-sheet-title" style="color:#f87171"><span>⚠️</span> <span>Delete Account Permanently</span></h3>
+      <button type="button" onclick="closeDeleteAccountModal()" style="background:none;border:none;color:#aaa;cursor:pointer"><svg class="ve-ico"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="zyro-sheet-body" style="padding:18px">
+      <p style="font-size:13.5px;color:#d1d5db;line-height:1.55;margin:0 0 12px">
+        Is action se aapka <b style="color:#fff">Zyro Play</b> profile, AI memory, chats, coins aur saved data hamesha ke liye delete ho jayega. Ye wapas nahi aa sakta.
+      </p>
+      <label for="deleteAccountConfirmInput" style="display:block;font-size:12px;font-weight:700;color:#fca5a5;margin-bottom:6px">Confirm karne ke liye neeche <b>DELETE</b> type karein:</label>
+      <input id="deleteAccountConfirmInput" type="text" autocomplete="off" placeholder="Type DELETE" style="width:100%;box-sizing:border-box;padding:11px 13px;border-radius:10px;border:1px solid rgba(239,68,68,0.4);background:#151929;color:#fff;font-size:14px;font-weight:700;outline:none;margin-bottom:12px">
+      <div id="deleteAccountStatusMsg" style="font-size:12.5px;color:#f87171;min-height:18px;margin-bottom:10px"></div>
+      <div style="display:flex;gap:10px">
+        <button type="button" onclick="closeDeleteAccountModal()" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#e5e7eb;font-weight:700;cursor:pointer">Cancel</button>
+        <button type="button" id="confirmDeleteAccountBtn" onclick="confirmPermanentDeleteAccount()" style="flex:1;padding:11px;border-radius:12px;border:none;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-weight:800;cursor:pointer">Delete Forever</button>
+      </div>
+    </div>
+  </div>
+</div>
 
     <!-- SUB VIEWS -->
     <div class="settings-modal-body" id="settingsSubView" style="display:none">
@@ -15813,7 +15839,7 @@ document.addEventListener("click",(e)=>{
   window.handleReelSideGift = function(ev){
     if(ev) ev.stopPropagation();
     const r = reels[index];
-    const author = (r && (r.authorName || r.author || "Mayank")) || "Mayank";
+    const author = (r && (r.authorName || r.author || "Cobra The God")) || "Cobra The God";
     if(typeof openGiftSheet === "function") openGiftSheet(author, "reel");
   };
 
@@ -22216,6 +22242,74 @@ window.addEventListener("DOMContentLoaded",()=>{
     }
   });
 
+  window.openDeleteAccountModal = function(){
+    if (!currentUser || !currentUser.uid) {
+      showToast("ℹ️ Account delete karne ke liye pehle login karein.");
+      return;
+    }
+    const inp = document.getElementById("deleteAccountConfirmInput");
+    const msg = document.getElementById("deleteAccountStatusMsg");
+    const btn = document.getElementById("confirmDeleteAccountBtn");
+    if (inp) inp.value = "";
+    if (msg) msg.textContent = "";
+    if (btn) { btn.disabled = false; btn.textContent = "Delete Forever"; }
+    const modal = document.getElementById("zyroDeleteAccountModal");
+    if (modal) modal.classList.add("show");
+  };
+  window.closeDeleteAccountModal = function(){
+    const modal = document.getElementById("zyroDeleteAccountModal");
+    if (modal) modal.classList.remove("show");
+  };
+  window.confirmPermanentDeleteAccount = async function(){
+    const user = (typeof auth !== "undefined" && auth && auth.currentUser) ? auth.currentUser : currentUser;
+    const inp = document.getElementById("deleteAccountConfirmInput");
+    const msg = document.getElementById("deleteAccountStatusMsg");
+    const btn = document.getElementById("confirmDeleteAccountBtn");
+    if (!user || !user.uid) {
+      if (msg) msg.textContent = "Pehle login karein phir account delete karein.";
+      return;
+    }
+    if (!inp || inp.value.trim().toUpperCase() !== "DELETE") {
+      if (msg) msg.textContent = "Kripya box mein exact DELETE type karein.";
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = "Deleting..."; }
+    if (msg) msg.textContent = "";
+    const uid = user.uid;
+    try {
+      // Remove Firestore user-owned records first (best-effort)
+      if (typeof db !== "undefined" && db) {
+        await Promise.allSettled([
+          db.collection("users").doc(uid).delete(),
+          db.collection("publicProfiles").doc(uid).delete(),
+          db.collection("aiMemory").doc(uid).delete()
+        ]);
+      }
+      // Clear local user-scoped caches
+      try {
+        Object.keys(localStorage).forEach(k => {
+          if (k.includes(uid) || k === "upch_zyro_coins" || k === "upch_ai_quota") {
+            localStorage.removeItem(k);
+          }
+        });
+      } catch (e) {}
+      // Delete Firebase Auth account
+      await user.delete();
+      window.closeDeleteAccountModal();
+      const sov = document.getElementById("settingsOverlay");
+      if (sov) sov.classList.remove("show");
+      showToast("✅ Aapka Zyro Play account permanently delete ho gaya.");
+    } catch (delErr) {
+      if (btn) { btn.disabled = false; btn.textContent = "Delete Forever"; }
+      const code = String(delErr?.code || "");
+      if (code === "auth/requires-recent-login") {
+        if (msg) msg.textContent = "Security check: Ek baar Log out karke dobara Login karein, phir turant Delete Account dabayein.";
+      } else {
+        if (msg) msg.textContent = "Delete failed: " + (delErr?.message || "Please try again or email upcomedyhub@gmail.com");
+      }
+    }
+  };
+
   const eb = document.getElementById("editProfileBtn"), ce = document.getElementById("cancelProfileEdit"), sp2 = document.getElementById("saveProfileBtn");
   if(eb) eb.addEventListener("click", async ()=>{ await loadProfileIdentity(); openEditProfileModal(); });
   if(ce) ce.addEventListener("click", closeEditProfileModal);
@@ -23392,7 +23486,7 @@ function getDesiComedySmartFallback(rawPrompt){
 
   // 12. Memory / How AI Remembers Past Chats / Deep Logic Explanation
   if(/\b(pichli\s*chat|picchli\s*chat|purani\s*chat|kaise\s*yad|kaise\s*yaad|memory|yaad\s*kaise|yad\s*kaise|logic\s*samjh|logic\s*samjha|logic\s*samjhna|logic\s*bata|deep\s*se|sach\s*me\s*bata)\b|पिछली चैट|कैसे याद|लॉजिक समझा/i.test(p)){
-    return `भाई, एकदम गहराई (**Deep Logic**) से समझ कि कोई भी सिस्टम या मेरा AI दिमाग कैसे काम करता है! 🧠⚡\n\nअगर बात मेरे **Zyro AI इंजन और Memory Logic** की है, तो इसके पीछे **4-Layer Smart Architecture** काम करता है:\n1. **📥 Input & Intent Analyzer:** जैसे ही तू कुछ लिखता है, मैं सबसे पहले तेरे शब्दों का **असली मतलब (Intent)** पकड़ता हूँ—कि तू सवाल पूछ रहा है, इमेज बनवा रहा है, या ऐप की कोई सेटिंग बदलना चाहता है।\n2. **🗂️ 5-Step Hybrid Memory (\`localStorage\` + Firestore):** तेरी हर चैट और तेरी खास बातें (\`Permanent Memory Facts\`) मेरे कॉन्टेक्स्ट में जुड़ती हैं ताकि मुझे पुरानी बातें याद रहें।\n3. **⚡ Multi-Model Cloud Router:** फिर तेरा सवाल सीधे **Live AI Models (Groq Llama-3.3 70B + Cloudflare Workers AI + Gemini 2.5 Flash)** के पास जाता है, जो सेकंड के हिस्से में जवाब तैयार करते हैं।\n4. **🎯 Action & Output:** अंत में जवाब तुझे एकदम देसी और आसान भाषा में स्क्रीन पर दिखता है!\n\nबता मेरे भाई, तुझे **Coding/AI का लॉजिक** और गहराई से समझना है, **Math/Reasoning ट्रिक** समझनी है, या किसी और टॉपिक का लॉजिक खोलना है? 😎🔥👊`;
+    return `भाई, एकदम गहराई (**Deep Logic**) से समझ कि कोई भी सिस्टम या मेरा AI दिमाग कैसे काम करता है! 🧠⚡\n\nअगर बात मेरे **Zyro AI इंजन और Memory Logic** की है, तो इसके पीछे **4-Layer Smart Architecture** काम करता है:\n1. **📥 Input & Intent Analyzer:** जैसे ही तू कुछ लिखता है, मैं सबसे पहले तेरे शब्दों का **असली मतलब (Intent)** पकड़ता हूँ—कि तू सवाल पूछ रहा है, इमेज बनवा रहा है, या ऐप की कोई सेटिंग बदलना चाहता है।\n2. **🗂️ 5-Step Hybrid Memory (\`localStorage\` + Firestore):** तेरी हर चैट और तेरी खास बातें (\`Permanent Memory Facts\`) मेरे कॉन्टेक्स्ट में जुड़ती हैं ताकि मुझे पुरानी बातें याद रहें।\n3. **⚡ Multi-Model Cloud Router:** फिर तेरा सवाल सीधे **Live AI Models (Groq LPU Auto-Model + Cloudflare Workers AI + Gemini 3.5 Flash Lite Vision & Backup)** के पास जाता है, जो सेकंड के हिस्से में जवाब तैयार करते हैं।\n4. **🎯 Action & Output:** अंत में जवाब तुझे एकदम देसी और आसान भाषा में स्क्रीन पर दिखता है!\n\nबता मेरे भाई, तुझे **Coding/AI का लॉजिक** और गहराई से समझना है, **Math/Reasoning ट्रिक** समझनी है, या किसी और टॉपिक का लॉजिक खोलना है? 😎🔥👊`;
   }
 
   // 13. Gaming / BGMI / PUBG / Free Fire
@@ -23905,27 +23999,27 @@ async function loadAdminLiveAIModels(showToastFeedback = false){
       },
       {
         id: "gemini-2.5-flash",
-        name: "Google Gemini 2.5 Flash & 4 Hydrogen",
+        name: "Google Gemini 3.5 Flash Lite (Vision & Backup)",
         provider: "Google AI Studio / Vercel Cloud",
-        role: "Fast Multimodal Chat, Vision (Photo Swag) & Live Web Search",
+        role: "Photo Vision (Analysis) & Backup Multimodal Engine",
         status: vercelLive ? "live" : "standby",
-        statusLabel: vercelLive ? "🟢 LIVE (Cloud Proxy)" : "🟡 AUTO-FAILOVER",
+        statusLabel: vercelLive ? "🟢 LIVE (Vision & Backup)" : "🟡 AUTO-FAILOVER",
         latencyMs: vercelPingMs
       },
       {
         id: "groq-llama-3.3-70b",
-        name: "Groq Llama-3.3-70B & Llama-3.1-8B",
+        name: "Groq LPU (Live Auto-Model)",
         provider: "Groq LPU Inference Engine",
-        role: "Fast Conversational Hinglish Chat & Agent 3 Quality Verifier",
+        role: "Primary Fast Hinglish Chat & Agent 3 Quality Verifier",
         status: vercelLive ? "live" : "standby",
         statusLabel: vercelLive ? "🟢 LIVE (Cloud Proxy)" : "🟡 AUTO-FAILOVER",
         latencyMs: 260
       },
       {
         id: "deepseek-r1-qwen-coder",
-        name: "DeepSeek R1 Distill 70B & Qwen 2.5 Coder 32B",
+        name: "Groq LPU Deep Reasoning & Coding (Auto-Model)",
         provider: "Groq LPU + Pollinations Deep Reasoning Engine",
-        role: "Deep Logic, Math/Reasoning (DeepSeek R1) & Pro Coding (Qwen Coder)",
+        role: "Deep Logic, Math/Reasoning & Coding (Active Live Groq Models)",
         status: (cloudOpenAiLive || vercelLive) ? "live" : "standby",
         statusLabel: (cloudOpenAiLive || vercelLive) ? "🟢 LIVE (Deep Reasoning)" : "🟡 AUTO-FAILOVER",
         latencyMs: 310
@@ -23961,7 +24055,7 @@ async function loadAdminLiveAIModels(showToastFeedback = false){
     apiData = {
       liveCount: fallbackModels.filter(m => m.status === "live").length,
       totalCount: fallbackModels.length,
-      activePrimaryEngine: cloudOpenAiLive ? "Zyro Cloud GPT-4o-mini (OpenAI Live)" : "Google Gemini 2.5 Flash",
+      activePrimaryEngine: cloudOpenAiLive ? "Zyro Cloud GPT-4o-mini (OpenAI Live)" : "Groq LPU (Live Auto-Model)",
       models: fallbackModels
     };
   }
@@ -29380,7 +29474,7 @@ window.handleAIMessageSend = handleAIMessageSend;
       this.wrap.querySelector('#wsRestartBtn').onclick = () => this.startLevel();
       this.wrap.querySelector('#wsSolveBtn').onclick = () => {
         ArcadeAudio.playDingSuccess();
-        alert('💡 Hint: Pehle empty tube ka use karke ek color ko alag karo, fir matching colors ko ek tube me bharo!');
+        showToast('💡 Hint: Pehle empty tube se ek color alag karo, phir matching colors bharo!');
       };
     }
 
@@ -29507,7 +29601,7 @@ window.handleAIMessageSend = handleAIMessageSend;
         if (scoreEl) scoreEl.textContent = String(this.score);
 
         setTimeout(() => {
-          alert(`🎉 SHABASH! Level ${this.level} Sorted Perfectly! +${100 * this.level} Points`);
+          showToast(`🎉 SHABASH! Level ${this.level} Sorted! +${100 * this.level} Points`);
           this.level++;
           this.startLevel();
         }, 320);
@@ -31769,10 +31863,10 @@ function claimDailyCoinBonus(){
 }
 window.claimDailyCoinBonus = claimDailyCoinBonus;
 
-let currentGiftRecipient = "Mayank";
+let currentGiftRecipient = "Cobra The God";
 let currentGiftContext = "feed";
 
-function openGiftSheet(recipient = "Mayank", context = "feed"){
+function openGiftSheet(recipient = "Cobra The God", context = "feed"){
   currentGiftRecipient = recipient;
   currentGiftContext = context;
   syncCoinsUI();
@@ -31878,23 +31972,23 @@ window.triggerGiftCelebration = triggerGiftCelebration;
 const LIVE_ROOM_TOPICS = {
   kanpur_jam: {
     title: "Kanpuria Open Mic & Roast Jam 🔥",
-    host: "Mayank",
-    speakers: ["Mayank", "Bunty K.", "Riya Queen"]
+    host: "Cobra The God",
+    speakers: ["Cobra The God", "Bunty K.", "Riya Queen"]
   },
   chai_charcha: {
     title: "Chai Pe Charcha & Standup ☕",
-    host: "Mayank",
-    speakers: ["Mayank", "Golu Sharma", "Vicky Standup"]
+    host: "Cobra The God",
+    speakers: ["Cobra The God", "Golu Sharma", "Vicky Standup"]
   },
   shayari_battle: {
     title: "Shayari vs Comedy Roast Battle 🥊",
-    host: "Mayank",
-    speakers: ["Mayank", "Kavi Rahul", "RJ Sneha"]
+    host: "Cobra The God",
+    speakers: ["Cobra The God", "Kavi Rahul", "RJ Sneha"]
   },
   meme_roast: {
     title: "Trending Meme Roast & Banter 😂",
-    host: "Mayank",
-    speakers: ["Mayank", "Meme Don", "Pappu Kanpuria"]
+    host: "Cobra The God",
+    speakers: ["Cobra The God", "Meme Don", "Pappu Kanpuria"]
   }
 };
 

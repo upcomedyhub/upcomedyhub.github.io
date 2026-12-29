@@ -88,7 +88,7 @@ CONVERSATION STYLE (CRITICAL — LIKE CHATGPT WITH A FRIENDLY INDIAN VIBE):
 STRICT MEMORY & PERSONAL DETAILS RULE (CHATGPT-STYLE SILENT MEMORY):
 - You may see a [SILENT BACKGROUND MEMORY] block with stored user facts. Treat this as SILENT background knowledge ONLY.
 - NEVER randomly recite, list, or dump the user's personal details (their full name, crush's name, hobbies, BGMI, fitness, old chats, old thumbnails, etc.) in your replies!
-- NEVER start every message by calling out their full name (e.g. avoid repeating "Bhai Mayank Kumar!"). Just talk naturally ("Bhai", "Bro", or directly answer).
+- NEVER start every message by calling out their full name (e.g. avoid repeating "Bhai Rahul Kumar!"). Just talk naturally ("Bhai", "Bro", or directly answer).
 - ONLY mention personal details when:
   1. The user EXPLICITLY asks about themselves (e.g., "Mera naam kya hai?", "Mere baare me kya jaante ho?", "Meri crush kaun hai?"), OR
   2. One single detail is directly and genuinely useful for the exact topic being discussed right now (never bring up crush/gaming/old topics during homework or unrelated questions!).
@@ -501,7 +501,7 @@ function getDesiComedyReply(rawText) {
 
   // 12. Memory / How AI Remembers Past Chats / Deep Logic Explanation ("Logic samjhna hai", "pichli chat", etc.)
   if (/pichli\s*chat|picchli\s*chat|purani\s*chat|kaise\s*yad|kaise\s*yaad|memory|yaad\s*kaise|yad\s*kaise|logic\s*samjh|logic\s*bata|deep\s*se|sach\s*me\s*bata|कैसी याद|पिछली चैट|कैसे याद|लॉजिक/i.test(text)) {
-    return `भाई, एकदम गहराई (Deep Logic) से समझ कि यह पूरा सिस्टम और मेरी मेमोरी कैसे काम करती है! 🧠⚡\n\nमेरे अंदर **5-Step Hybrid Memory & Multi-Model Engine** लगा हुआ है:\n1. **🗂️ Active Thread Sync (\`localStorage\` + Firestore):** जब भी तू कोई मैसेज भेजता है, वो तेरे \`chat_id\` के अंदर ब्राउज़र और क्लाउड डेटाबेस (\`zyro_chats\`) में सेव हो जाता है।\n2. **🕵️‍♂️ Background Memory Extractor:** जैसे ही तू अपने बारे में कोई खास बात बताता है (जैसे तेरा नाम, तेरा टारगेट या पसंद), मेरा **Memory Sync Engine** उसे \`Permanent Memory Facts\` में लॉक कर लेता है।\n3. **💉 Context Window Injection:** जब तू नया सवाल पूछता है, तो मैं तेरे **पिछले 8 मैसेज (Chat History)** + तेरी **Permanent Memory** को मिलाकर \`[USER PROFILE CONTEXT]\` के रूप में अपने AI Brain में भेजता हूँ।\n4. **⚡ Multi-Model Smart Router:** सवाल के हिसाब से मेरा राउटर **Groq Llama-3.3-70B**, **Cloudflare AI**, **Gemini 2.5 Flash**, या **Pollinations Pro** को चुनकर तुझे तुरंत जवाब देता है!\n\nबोल भाई, इसमें किसी स्टेप का कोड या और डीप लॉजिक देखना है? 😎🔥👊`;
+    return `भाई, एकदम गहराई (Deep Logic) से समझ कि यह पूरा सिस्टम और मेरी मेमोरी कैसे काम करती है! 🧠⚡\n\nमेरे अंदर **5-Step Hybrid Memory & Multi-Model Engine** लगा हुआ है:\n1. **🗂️ Active Thread Sync (\`localStorage\` + Firestore):** जब भी तू कोई मैसेज भेजता है, वो तेरे \`chat_id\` के अंदर ब्राउज़र और क्लाउड डेटाबेस (\`zyro_chats\`) में सेव हो जाता है।\n2. **🕵️‍♂️ Background Memory Extractor:** जैसे ही तू अपने बारे में कोई खास बात बताता है (जैसे तेरा नाम, तेरा टारगेट या पसंद), मेरा **Memory Sync Engine** उसे \`Permanent Memory Facts\` में लॉक कर लेता है।\n3. **💉 Context Window Injection:** जब तू नया सवाल पूछता है, तो मैं तेरे **पिछले 8 मैसेज (Chat History)** + तेरी **Permanent Memory** को मिलाकर \`[USER PROFILE CONTEXT]\` के रूप में अपने AI Brain में भेजता हूँ।\n4. **⚡ Multi-Model Smart Router:** सवाल के हिसाब से मेरा राउटर **Live Web Search (Tavily + Google News + Wikipedia)**, **Groq LPU (Live Auto-Model)**, **Cloudflare Workers AI**, और **Gemini 3.5 Flash Lite (Vision & Backup)** को चुनकर तुझे तुरंत जवाब देता है!\n\nबोल भाई, इसमें किसी स्टेप का कोड या और डीप लॉजिक देखना है? 😎🔥👊`;
   }
 
   // 12b. Russian / Foreign Languages Crash Course ("Mujhe Russian language samjhao", etc.)
@@ -2678,8 +2678,8 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
             text: fastReply,
             toolActions: [],
             sources: [],
-            pipeline: 'fast-lane-groq-70b',
-            agentsUsed: ['Groq Llama-3.3-70B (Fast Lane)']
+            pipeline: 'fast-lane-groq',
+            agentsUsed: ['Groq LPU (Fast Lane)']
           };
         }
       }
@@ -2703,14 +2703,14 @@ async function askGemini({ prompt, image, userFacts, permanentMemory, history, a
         priorHistory: history,
         systemInstruction: activeSysPrompt
       });
-      agentsUsed.push('Agent 2: Groq Llama-3.3-70B');
+      agentsUsed.push('Agent 2: Groq LPU');
 
       const finalReply = await runAgent3GroqQualityReviewer({
         prompt,
         draftResponse: draftReply,
         researchBrief: sharedResearchBrief
       });
-      agentsUsed.push('Agent 3: Groq 8B Verified');
+      agentsUsed.push('Agent 3: Quality Verified');
 
       if (finalReply) {
         return {
@@ -2893,7 +2893,7 @@ Extract a concise, updated list of permanent personal facts about the User (e.g.
 Rules:
 1. Keep existing valid facts and add any new personal facts discovered in the Recent Conversation.
 2. Do NOT include temporary greetings or generic chitchat.
-3. Return ONLY a valid JSON array of short strings (maximum 20 facts). Example: ["User name is Mayank", "Lives in Kanpur", "Goal: Become a trillionaire in 4 years"]`;
+3. Return ONLY a valid JSON array of short strings (maximum 20 facts). Example: ["User name is Rahul", "Lives in Kanpur", "Goal: Become a trillionaire in 4 years"]`;
 
   const models = GEMINI_TEXT_MODELS;
   for (const client of bundle.clients) {
@@ -4190,29 +4190,29 @@ app.get('/api/ai/models-status', async (req, res) => {
     },
     {
       id: 'gemini-2.5-flash',
-      name: 'Google Gemini 2.5 Flash & 4 Hydrogen',
+      name: 'Google Gemini 3.5 Flash Lite (Vision & Backup)',
       provider: isAQGeminiKey ? 'Google AI Studio / Vertex Express (AQ)' : 'Google AI Studio / Vercel Cloud',
-      role: 'Fast Multimodal Chat, Vision (Photo Swag) & Live Web Search',
+      role: 'Photo Vision (Analysis) & Backup Multimodal Engine',
       status: (hasGeminiKey || vercelDirectGeminiLive) ? 'live' : 'standby',
       statusLabel: hasGeminiKey
-        ? (isAQGeminiKey ? '🟢 LIVE (AQ Express Key)' : '🟢 LIVE (Direct Key)')
+        ? (isAQGeminiKey ? '🟢 LIVE (Vision & Backup)' : '🟢 LIVE (Direct Key)')
         : (vercelDirectGeminiLive ? '🟢 LIVE (Cloud Proxy)' : '🟡 STANDBY (Web Search Backup)'),
       latencyMs: vercelLatencyMs || 380
     },
     {
       id: 'groq-llama-3.3-70b',
-      name: 'Groq Llama-3.3-70B & Llama-3.1-8B',
+      name: 'Groq LPU (Live Auto-Model)',
       provider: 'Groq LPU Inference Engine',
-      role: 'Fast Conversational Hinglish Chat & Agent 3 Quality Verifier',
+      role: 'Primary Fast Hinglish Chat & Agent 3 Quality Verifier',
       status: (hasGroqKey || vercelGatewayLive) ? 'live' : 'standby',
       statusLabel: hasGroqKey ? '🟢 LIVE (Direct LPU)' : (vercelGatewayLive ? '🟢 LIVE (Cloud Proxy)' : '🟡 STANDBY (Auto-Failover)'),
       latencyMs: 240
     },
     {
       id: 'deepseek-r1-qwen-coder',
-      name: 'DeepSeek R1 Distill 70B & Qwen 2.5 Coder 32B',
+      name: 'Groq LPU Deep Reasoning & Coding (Auto-Model)',
       provider: 'Groq LPU + Pollinations Deep Reasoning Engine',
-      role: 'Deep Logic, Math/Reasoning (DeepSeek R1) & Pro Coding (Qwen Coder)',
+      role: 'Deep Logic, Math/Reasoning & Coding (Active Live Groq Models)',
       status: (hasGroqKey || cloudOpenAiLive || vercelGatewayLive) ? 'live' : 'standby',
       statusLabel: hasGroqKey ? '🟢 LIVE (Groq LPU)' : (cloudOpenAiLive ? '🟢 LIVE (Cloud Router)' : '🟢 LIVE (Proxy)'),
       latencyMs: 310
@@ -4253,9 +4253,11 @@ app.get('/api/ai/models-status', async (req, res) => {
     timestamp: new Date().toISOString(),
     liveCount,
     totalCount: models.length,
-    activePrimaryEngine: cloudOpenAiLive
-      ? 'Zyro Cloud GPT-4o-mini (OpenAI Live)'
-      : (hasGeminiKey || vercelGatewayLive ? 'Google Gemini 2.5 Flash' : 'Zyro Smart Hybrid Engine'),
+    activePrimaryEngine: hasGroqKey
+      ? 'Groq LPU (Live Auto-Model)'
+      : (cloudOpenAiLive
+        ? 'Zyro Cloud GPT-4o-mini (OpenAI Live)'
+        : (hasGeminiKey || vercelGatewayLive ? 'Gemini 3.5 Flash Lite (Vision & Backup)' : 'Zyro Smart Hybrid Engine')),
     models
   });
 });

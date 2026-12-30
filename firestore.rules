@@ -1,6 +1,6 @@
 rules_version = '2';
-// Zyro Play (upcomedyhub-f9634) — Hardened Firestore Security Rules Blueprint
-// REVIEW carefully in Firebase Console Rules Playground before deploying live!
+// Zyro Play (upcomedyhub-f9634) — Hardened Firestore Security Rules (Synced with actual index.html fields!)
+// REVIEW in Firebase Console Rules Playground before publishing live.
 // Admin UID matches ADMIN_UID in index.html.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -26,10 +26,17 @@ service cloud.firestore {
           && (!('role' in incoming) || incoming.role == existing.get('role', 'user'));
     }
 
-    function isConversationParticipant(convId) {
+    function isConversationMember(convId) {
       return isSignedIn()
         && exists(/databases/$(database)/documents/conversations/$(convId))
-        && request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants;
+        && request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.get('members', []);
+    }
+
+    function isEngagementOnlyUpdate() {
+      return isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'likes', 'likedBy', 'likesCount', 'commentsCount', 'views', 'shares', 'updatedAt'
+        ]);
     }
 
     // 1. Private User Docs (PII isolated to owner or admin; blocks self-promotion to admin)
@@ -77,22 +84,44 @@ service cloud.firestore {
       allow update, delete: if isValidId(username) && (isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
     }
 
-    // 5. Public Feed Content (user_posts, reels, manualVideos, stories, notes, sound_usage, active_live_streams)
+    // 5. Public Feed Content (owner edits all; signed-in users can update only engagement counters)
     match /user_posts/{postId} {
       allow get, list: if true;
       allow create: if isValidId(postId) && isSignedIn()
         && request.resource.data.get('userId', request.resource.data.get('uid', request.auth.uid)) == request.auth.uid;
-      allow update, delete: if isValidId(postId) && (
+      allow update: if isValidId(postId) && (
+        isAdmin() || (isSignedIn() && (
+          resource.data.get('userId', '') == request.auth.uid || resource.data.get('uid', '') == request.auth.uid
+        )) || isEngagementOnlyUpdate()
+      );
+      allow delete: if isValidId(postId) && (
         isAdmin() || (isSignedIn() && (
           resource.data.get('userId', '') == request.auth.uid || resource.data.get('uid', '') == request.auth.uid
         ))
       );
+
+      // Post comments subcollection (matches index.html: user_posts/{postId}/comments)
+      match /comments/{commentId} {
+        allow get, list: if true;
+        allow create: if isValidId(commentId) && isSignedIn()
+          && request.resource.data.get('text', '').size() <= 1000;
+        allow update, delete: if isValidId(commentId) && (
+          isAdmin() || (isSignedIn() && (
+            resource.data.get('userId', '') == request.auth.uid || resource.data.get('uid', '') == request.auth.uid
+          ))
+        );
+      }
     }
 
     match /reels/{reelId} {
       allow get, list: if true;
       allow create: if isValidId(reelId) && isSignedIn();
-      allow update, delete: if isValidId(reelId) && (
+      allow update: if isValidId(reelId) && (
+        isAdmin() || (isSignedIn() && (
+          resource.data.get('userId', '') == request.auth.uid || resource.data.get('uid', '') == request.auth.uid
+        )) || isEngagementOnlyUpdate()
+      );
+      allow delete: if isValidId(reelId) && (
         isAdmin() || (isSignedIn() && (
           resource.data.get('userId', '') == request.auth.uid || resource.data.get('uid', '') == request.auth.uid
         ))
@@ -136,7 +165,7 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // 6. Social Graph & Engagement (comments, likes, saves, follows, user_followers, friendships, blocks)
+    // 6. Social Graph & Engagement
     match /comments/{commentId} {
       allow get, list: if true;
       allow create: if isValidId(commentId) && isSignedIn()
@@ -182,26 +211,33 @@ service cloud.firestore {
       allow get, list, create, update, delete: if isSignedIn();
     }
 
-    // 7. Direct Messages & Requests (participant-only!)
+    // 7. Direct Messages & Requests (uses 'members' array — matches index.html!)
     match /conversations/{convId} {
-      allow get, list: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow get, list: if isSignedIn() && request.auth.uid in resource.data.get('members', []);
       allow create: if isValidId(convId) && isSignedIn()
-        && request.resource.data.participants is list
-        && request.resource.data.participants.size() <= 10
-        && request.auth.uid in request.resource.data.participants;
+        && request.resource.data.members is list
+        && request.resource.data.members.size() <= 10
+        && request.auth.uid in request.resource.data.members;
       allow update, delete: if isValidId(convId) && (
-        isAdmin() || (isSignedIn() && request.auth.uid in resource.data.participants)
+        isAdmin() || (isSignedIn() && request.auth.uid in resource.data.get('members', []))
       );
 
       match /messages/{msgId} {
-        allow get, list: if isConversationParticipant(convId);
-        allow create: if isValidId(msgId) && isConversationParticipant(convId);
-        allow update, delete: if isValidId(msgId) && (isAdmin() || isConversationParticipant(convId));
+        allow get, list: if isConversationMember(convId);
+        allow create: if isValidId(msgId) && isConversationMember(convId)
+          && request.resource.data.get('senderId', request.auth.uid) == request.auth.uid;
+        allow update, delete: if isValidId(msgId) && (isAdmin() || isConversationMember(convId));
+
+        // Message reactions subcollection (legacy & fallback support)
+        match /reactions/{reactUid} {
+          allow get, list: if isConversationMember(convId);
+          allow create, update, delete: if isOwner(reactUid) && isConversationMember(convId);
+        }
       }
 
       match /typing/{uid} {
-        allow get, list: if isConversationParticipant(convId);
-        allow create, update, delete: if isOwner(uid) && isConversationParticipant(convId);
+        allow get, list: if isConversationMember(convId);
+        allow create, update, delete: if isOwner(uid) && isConversationMember(convId);
       }
     }
 
@@ -224,16 +260,14 @@ service cloud.firestore {
       allow get, list, create, update, delete: if isSignedIn();
     }
 
-    // 9. Notifications, Verification & Reports
+    // 9. Notifications (uses 'recipientId' — matches index.html!)
     match /notifications/{notifId} {
       allow get, list: if isSignedIn() && (
-        isAdmin() || resource.data.get('toUid', '') == request.auth.uid || resource.data.get('uid', '') == request.auth.uid
+        isAdmin() || resource.data.get('recipientId', '') == request.auth.uid
       );
       allow create: if isValidId(notifId) && isSignedIn();
       allow update, delete: if isValidId(notifId) && (
-        isAdmin() || (isSignedIn() && (
-          resource.data.get('toUid', '') == request.auth.uid || resource.data.get('uid', '') == request.auth.uid
-        ))
+        isAdmin() || (isSignedIn() && resource.data.get('recipientId', '') == request.auth.uid)
       );
     }
 

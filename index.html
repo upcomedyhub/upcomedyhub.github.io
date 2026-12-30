@@ -1536,9 +1536,11 @@ body.on-zyroai main.container{
 .zai-ai-actions{
   display:flex;
   align-items:center;
+  flex-wrap:nowrap;
   gap:4px;
   margin-top:8px;
   position:relative;
+  max-width:100%;
 }
 .zai-action-btn{
   background:none;
@@ -1546,23 +1548,38 @@ body.on-zyroai main.container{
   color:#94a3b8;
   font-size:12px;
   font-weight:600;
-  padding:5px 8px;
-  border-radius:8px;
+  width:32px;
+  height:32px;
+  padding:0;
+  border-radius:9px;
   cursor:pointer;
   display:inline-flex;
   align-items:center;
-  gap:5px;
+  justify-content:center;
+  flex-shrink:0;
+  white-space:nowrap;
   font-family:inherit;
-  transition:background 0.15s ease, color 0.15s ease;
+  transition:background 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
 .zai-action-btn svg{
-  width:15px;
-  height:15px;
+  width:16px;
+  height:16px;
   flex-shrink:0;
 }
 .zai-action-btn:hover{
-  background:rgba(255,255,255,0.08);
+  background:rgba(255,255,255,0.09);
   color:#ffffff;
+}
+.zai-action-btn:active{
+  transform:scale(0.92);
+}
+.zai-action-btn.copied{
+  color:#34d399;
+  background:rgba(16,185,129,0.16);
+}
+.zai-action-btn.speaking{
+  color:#38bdf8;
+  background:rgba(56,189,248,0.16);
 }
 .zai-action-btn.liked{
   color:#34d399;
@@ -1720,63 +1737,68 @@ body.on-zyroai main.container{
   background:linear-gradient(180deg, transparent 0%, rgba(5, 6, 15, 0.92) 35%);
   flex-shrink:0;
 }
-.zai-style-bar{
-  max-width:720px;
-  margin:0 auto 7px;
-  display:flex;
-  align-items:center;
-  gap:6px;
-  overflow-x:auto;
-  scrollbar-width:none;
-  padding:1px 2px;
-}
-.zai-style-bar::-webkit-scrollbar{ display:none; }
-.zai-style-chip{
-  flex-shrink:0;
-  border:1px solid rgba(148, 163, 184, 0.24);
-  background:rgba(15, 23, 42, 0.72);
-  color:#cbd5e1;
-  font-size:11.5px;
-  font-weight:700;
-  padding:5px 10px;
-  border-radius:999px;
-  cursor:pointer;
-  transition:all .15s ease;
-  white-space:nowrap;
-}
-.zai-style-chip:hover{
-  border-color:rgba(56, 189, 248, 0.55);
-  color:#f8fafc;
-}
-.zai-style-chip.active{
-  border-color:#38bdf8;
-  background:linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(168, 85, 247, 0.28));
-  color:#f8fafc;
-  box-shadow:0 0 12px rgba(56, 189, 248, 0.32);
-}
 .zai-user-wrap{
   display:flex;
   flex-direction:column;
   align-items:flex-end;
   gap:4px;
+  position:relative;
 }
-.zai-user-edit-btn{
-  background:transparent;
-  border:none;
-  color:rgba(148, 163, 184, 0.78);
-  font-size:11px;
-  font-weight:600;
-  cursor:pointer;
-  padding:2px 6px;
-  border-radius:6px;
+.zai-msg-user{
+  -webkit-touch-callout:none;
+  user-select:none;
+  transition:transform .14s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.zai-msg-user.lp-active{
+  transform:scale(0.985);
+  box-shadow:0 0 0 2px rgba(56, 189, 248, 0.55), 0 8px 24px rgba(56, 189, 248, 0.2);
+}
+.zai-user-ctx-menu{
+  position:fixed;
+  z-index:9998;
   display:inline-flex;
   align-items:center;
   gap:4px;
-  transition:color .15s ease, background .15s ease;
+  padding:5px;
+  border-radius:14px;
+  background:rgba(13, 17, 34, 0.96);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(56, 189, 248, 0.38);
+  box-shadow:0 14px 36px rgba(0, 0, 0, 0.65);
+  animation:zyroConfirmPopIn .16s ease-out;
 }
-.zai-user-edit-btn:hover{
+.zai-user-ctx-btn{
+  background:transparent;
+  border:none;
+  color:#f1f5f9;
+  font-family:inherit;
+  font-size:12.5px;
+  font-weight:700;
+  padding:7px 12px;
+  border-radius:10px;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap;
+  transition:background .14s ease, color .14s ease;
+}
+.zai-user-ctx-btn svg{
+  width:15px;
+  height:15px;
   color:#38bdf8;
-  background:rgba(56, 189, 248, 0.12);
+  flex-shrink:0;
+}
+.zai-user-ctx-btn:hover,
+.zai-user-ctx-btn:active{
+  background:rgba(56, 189, 248, 0.16);
+  color:#ffffff;
+}
+.zai-user-ctx-divider{
+  width:1px;
+  height:18px;
+  background:rgba(148, 163, 184, 0.24);
 }
 .zai-stream-cursor{
   display:inline-block;
@@ -3960,6 +3982,58 @@ body.dark-mode .yt-long-card {
 
 /* Voice */
 .voice-bubble{display:flex;align-items:center;gap:10px;min-width:170px}
+.dm-voice-transcribe-btn{
+  margin-top:5px;
+  border:1px solid rgba(56,189,248,0.35);
+  background:rgba(56,189,248,0.12);
+  color:#bae6fd;
+  font-size:10.5px;
+  font-weight:700;
+  padding:3px 8px;
+  border-radius:999px;
+  cursor:pointer;
+}
+.dm-voice-transcript{
+  margin-top:5px;
+  padding:6px 8px;
+  border-radius:8px;
+  background:rgba(15,23,42,0.55);
+  font-size:12px;
+  line-height:1.35;
+  color:#e2e8f0;
+}
+.dm-scam-warn{
+  margin-top:5px;
+  padding:5px 8px;
+  border-radius:8px;
+  background:rgba(245,158,11,0.18);
+  border:1px solid rgba(245,158,11,0.45);
+  color:#fde68a;
+  font-size:10.5px;
+  font-weight:700;
+  line-height:1.3;
+}
+.dm-smart-replies-bar{
+  display:none;
+  align-items:center;
+  gap:6px;
+  padding:5px 10px 3px;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+.dm-smart-replies-bar::-webkit-scrollbar{ display:none; }
+.dm-smart-reply-chip{
+  flex-shrink:0;
+  border:1px solid rgba(56,189,248,0.42);
+  background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(139,92,246,0.22));
+  color:#e0f2fe;
+  font-size:11.5px;
+  font-weight:700;
+  padding:5px 10px;
+  border-radius:999px;
+  cursor:pointer;
+  white-space:nowrap;
+}
 .voice-play-btn{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.3);border:none;color:inherit;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0}
 .chat-bubble-row:not(.mine) .voice-play-btn{background:rgba(0,0,0,.08)}
 .voice-waveform{flex:1;height:20px;display:flex;align-items:center;gap:2px}
@@ -5720,49 +5794,99 @@ img.logo-profile.zyro-header-logo {
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-/* Priority 3: AI Image Actions, My AI Creations Gallery & Daily Streak */
+/* Priority 3: AI Image Viewer, Corner Watermark, My AI Creations Gallery & Daily Streak */
 .zai-img-wrap {
-  display: inline-flex;
-  flex-direction: column;
+  position: relative;
+  display: inline-block;
   max-width: 280px;
   width: 100%;
   margin-bottom: 10px;
-}
-.zai-img-wrap img {
   border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(15, 23, 42, 0.6);
+  cursor: pointer;
+}
+.zai-img-wrap img.zai-gen-img {
   display: block;
   width: 100%;
+  height: auto;
+  border: none;
+  border-radius: 0;
   cursor: pointer;
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  transition: transform 0.2s ease;
 }
-.zai-img-actions {
-  display: flex;
-  gap: 7px;
-  margin-top: 7px;
-  flex-wrap: wrap;
+.zai-img-wrap:active img.zai-gen-img {
+  transform: scale(0.99);
 }
-.zai-img-action-btn {
+.zai-img-watermark {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 4px;
+  border-radius: 999px;
+  background: rgba(5, 8, 20, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: rgba(248, 250, 252, 0.92);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.zai-img-watermark img {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+.chat-lightbox-img-wrap {
+  position: relative;
+}
+.chat-lightbox-watermark {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  background: rgba(5, 8, 20, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+.chat-lightbox-watermark.show {
+  display: inline-flex;
+}
+.chat-lightbox-watermark img {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.chat-lightbox-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 6px 11px;
-  border-radius: 10px;
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-  text-decoration: none;
-  border: 1px solid rgba(56, 189, 248, 0.32);
-  background: rgba(56, 189, 248, 0.12);
-  color: #7dd3fc;
-  transition: transform 0.12s ease, filter 0.15s ease;
 }
-.zai-img-action-btn:active { transform: scale(0.96); }
-.zai-img-action-btn:hover { filter: brightness(1.12); }
-.zai-img-action-btn.wa {
-  border-color: rgba(34, 197, 94, 0.4);
+.chat-lightbox-btn.wa {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.38);
   background: rgba(34, 197, 94, 0.14);
-  color: #86efac;
 }
 .zai-creations-btn {
   margin: 0 12px 10px;
@@ -7581,7 +7705,7 @@ body.dark .zyro-poll-footer {
         </div>
 
         <div class="zai-brand-pill">
-          <img src="zyro-ai-logo.png" onerror="this.onerror=null;this.src='/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png'" alt="Zyro AI" class="zai-brand-logo">
+          <img src="zyro-ai-logo.png" onerror="this.onerror=null;this.src='zyro-z-logo-192.png'" alt="Zyro AI" class="zai-brand-logo">
           <span>Zyro AI</span>
           <span class="zai-active-chat-label" id="zyroAiActiveTitle"></span>
         </div>
@@ -7621,14 +7745,6 @@ body.dark .zyro-poll-footer {
             <div class="zai-attach-sub">Apna sawal likho ya seedha Send dabao</div>
           </div>
           <button type="button" class="zai-attach-remove" onclick="clearPendingZyroImage()" title="Remove Photo" aria-label="Remove Photo">✕</button>
-        </div>
-        <div id="zyroAiStyleBar" class="zai-style-bar" aria-label="AI Image Style">
-          <button type="button" class="zai-style-chip active" data-style="auto" onclick="setZyroAIImageStyle('auto')">✨ Auto</button>
-          <button type="button" class="zai-style-chip" data-style="realistic" onclick="setZyroAIImageStyle('realistic')">📷 Realistic</button>
-          <button type="button" class="zai-style-chip" data-style="anime" onclick="setZyroAIImageStyle('anime')">🎨 Anime</button>
-          <button type="button" class="zai-style-chip" data-style="3d" onclick="setZyroAIImageStyle('3d')">🧊 3D</button>
-          <button type="button" class="zai-style-chip" data-style="cyberpunk" onclick="setZyroAIImageStyle('cyberpunk')">🌃 Cyberpunk</button>
-          <button type="button" class="zai-style-chip" data-style="poster" onclick="setZyroAIImageStyle('poster')">🎬 Poster</button>
         </div>
         <div class="zai-composer-box">
           <textarea id="zyroAiInput" class="zai-input" rows="1" placeholder="Ask Zyro AI anything..." oninput="autoResizeZyroInput(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendZyroAIMessage();}"></textarea>
@@ -8801,22 +8917,26 @@ body.dark .zyro-poll-footer {
       </div>
 
       <div class="settings-subpage" id="subMobile" style="display:none">
-        <p style="color:#888;font-size:14px;margin-bottom:16px">Apna mobile number verify karein. Verified number se account secure rahega aur OTP-based login bhi mil jayega.</p>
+        <p style="color:#888;font-size:14px;margin-bottom:16px">Apna mobile number real SMS OTP se verify karein. Verified number aapke Firebase account se securely link rahega.</p>
         <div id="mobileFormPart">
           <label for="mobileNumberInput" style="font-size:13px;font-weight:700;display:block;margin-bottom:6px">Mobile Number</label>
           <div class="mobile-input-row">
             <span class="mobile-cc">+91</span>
             <input id="mobileNumberInput" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel">
           </div>
+          <div id="mobileRecaptchaContainer"></div>
+          <p id="mobileErrorHint" style="display:none;font-size:12px;color:#ff6b6b;background:rgba(255,77,77,0.08);border:1px solid rgba(255,77,77,0.28);border-radius:10px;padding:8px 10px;margin:10px 0 0;line-height:1.45"></p>
           <button type="button" id="mobileSendOtpBtn" class="settings-open-btn" style="width:100%;margin-top:14px"><svg class="ve-ico"><use href="#i-phone"></use></svg> Send OTP</button>
 
           <div id="mobileOtpWrap" style="display:none;margin-top:18px">
             <label for="mobileOtpInput" style="font-size:13px;font-weight:700;display:block;margin-bottom:6px">Enter OTP</label>
             <input id="mobileOtpInput" type="tel" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" autocomplete="one-time-code" class="mobile-otp-input">
-            <p id="mobileOtpHint" style="font-size:12px;color:#888;margin:8px 0 0"></p>
+            <p id="mobileOtpHint" style="font-size:12px;color:#888;margin:8px 0 0;line-height:1.45"></p>
             <button type="button" id="mobileVerifyBtn" class="settings-open-btn" style="width:100%;margin-top:12px"><svg class="ve-ico"><use href="#i-check"></use></svg> Verify &amp; Save</button>
             <button type="button" id="mobileResendBtn" class="mobile-link-btn">Resend OTP</button>
           </div>
+          <button type="button" id="mobileCancelChangeBtn" class="mobile-link-btn" style="display:none;margin-top:8px">Cancel</button>
+          <p style="font-size:11px;color:#777;margin:12px 0 0;line-height:1.4">Real SMS verification Firebase Phone Auth + invisible reCAPTCHA se protected hai. Number sirf aapke private account me save hota hai.</p>
         </div>
 
         <div id="mobileVerifiedBox" style="display:none;margin-top:8px;text-align:center">
@@ -9279,6 +9399,9 @@ body.dark .zyro-poll-footer {
             <span id="chatReplyText"></span>
             <button type="button" class="chat-tool" id="cancelReply" aria-label="Cancel reply"><svg class="ve-ico"><use href="#i-close"></use></svg></button>
           </div>
+
+          <!-- Smart AI Quick Reply Suggestions (auto-shown on incoming DM) -->
+          <div class="dm-smart-replies-bar" id="dmSmartRepliesBar" aria-label="Smart Reply Suggestions"></div>
 
           <!-- Feature 3: Desi Comedy Quick Punchline & Sticker Bar -->
           <div class="chat-desi-quick-bar" id="chatDesiQuickBar">
@@ -10124,12 +10247,21 @@ body.dark .zyro-poll-footer {
     <div class="chat-lightbox-header">
       <span class="chat-lightbox-title" id="chatLightboxTitle">📷 Photo</span>
       <div class="chat-lightbox-actions">
-        <a id="chatLightboxDownload" class="chat-lightbox-btn" download="upcomedyhub-photo.jpg" href="" target="_blank" title="Save Photo">💾</a>
+        <a id="chatLightboxShareWa" class="chat-lightbox-btn wa" href="" target="_blank" rel="noopener noreferrer" title="WhatsApp Share" aria-label="WhatsApp Share" style="display:none">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        </a>
+        <a id="chatLightboxDownload" class="chat-lightbox-btn" download="zyro-ai-image.png" href="" target="_blank" rel="noopener noreferrer" title="Download Photo" aria-label="Download Photo">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </a>
         <button type="button" class="chat-lightbox-btn" id="chatLightboxClose" aria-label="Close"><svg class="ve-ico"><use href="#i-close"></use></svg></button>
       </div>
     </div>
     <div class="chat-lightbox-img-wrap">
       <img id="chatLightboxImg" src="" alt="Chat photo">
+      <div id="chatLightboxWatermark" class="chat-lightbox-watermark">
+        <img src="zyro-ai-logo.png" onerror="this.src='zyro-z-logo-192.png'" alt="">
+        <span>Made with Zyro AI</span>
+      </div>
     </div>
   </div>
 </div>
@@ -18505,18 +18637,47 @@ async function openChat(friend){
 }
 
 /* ---------- IN-APP IMAGE LIGHTBOX ---------- */
-function openChatLightbox(url){
+let activeLightboxAiMeta = null;
+function openChatLightbox(url, opts){
   const ov = document.getElementById("chatLightboxOverlay");
   const img = document.getElementById("chatLightboxImg");
   const down = document.getElementById("chatLightboxDownload");
+  const waBtn = document.getElementById("chatLightboxShareWa");
+  const wm = document.getElementById("chatLightboxWatermark");
+  const titleEl = document.getElementById("chatLightboxTitle");
   if(!ov || !img || !url) return;
+  const isAi = Boolean(opts && opts.aiImage);
+  activeLightboxAiMeta = isAi ? { url: url, name: opts.name || "zyro-ai-image", prompt: opts.prompt || "Zyro AI Image" } : null;
   img.src = url;
-  if(down) down.href = url;
+  if(titleEl) titleEl.textContent = isAi ? "Zyro AI Image" : "Photo";
+  if(wm) wm.classList.toggle("show", isAi);
+  if(waBtn){
+    if(isAi){
+      const sharePrompt = String(opts.prompt || "Zyro AI Image").slice(0, 120);
+      const waText = encodeURIComponent("Dekho ye AI image maine Zyro Play par banayi hai! 🔥\n" + sharePrompt + (/^https?:\/\//i.test(url) ? ("\n" + url) : "\nhttps://upcomedyhub.github.io"));
+      waBtn.href = "https://wa.me/?text=" + waText;
+      waBtn.style.display = "inline-flex";
+    } else {
+      waBtn.style.display = "none";
+      waBtn.href = "";
+    }
+  }
+  if(down){
+    down.href = url;
+    down.setAttribute("download", isAi ? ((opts.name || "zyro-ai-image") + ".png") : "upcomedyhub-photo.jpg");
+    down.onclick = isAi ? function(ev){
+      ev.preventDefault();
+      if(typeof downloadZyroAIImage === "function"){
+        downloadZyroAIImage(url, activeLightboxAiMeta.name);
+      }
+    } : null;
+  }
   ov.classList.add("show");
 }
 function closeChatLightbox(){
   const ov = document.getElementById("chatLightboxOverlay");
   if(ov) ov.classList.remove("show");
+  activeLightboxAiMeta = null;
 }
 window.openChatLightbox = openChatLightbox;
 window.closeChatLightbox = closeChatLightbox;
@@ -18590,6 +18751,7 @@ async function renderChatMessages(docs){
       content = '<img class="chat-image-msg" src="'+escapeAttr(d.mediaUrl)+'" data-open-image="'+escapeAttr(d.mediaUrl)+'" loading="lazy">'
         + (d.text ? '<div class="chat-message-text" style="margin-top:6px">'+escapeHtml(d.text)+'</div>' : '');
     } else if(d.mediaType === "voice" && d.mediaUrl){
+      const cachedTr = (window.__dmTranscriptCache && window.__dmTranscriptCache[doc.id]) || d.transcript || "";
       content = '<div class="voice-bubble" data-voice-id="'+escapeAttr(doc.id)+'">'
         + '<button type="button" class="voice-play-btn" aria-label="Play">▶</button>'
         + '<div class="voice-waveform">'
@@ -18597,9 +18759,16 @@ async function renderChatMessages(docs){
         + '</div>'
         + '<span class="voice-duration">'+(d.mediaDuration||0)+'s</span>'
         + '<audio src="'+escapeAttr(d.mediaUrl)+'" preload="none"></audio>'
-        + '</div>';
+        + '</div>'
+        + (cachedTr
+            ? '<div class="dm-voice-transcript">📝 '+escapeHtml(cachedTr)+'</div>'
+            : '<button type="button" class="dm-voice-transcribe-btn" data-tr-id="'+escapeAttr(doc.id)+'" data-tr-url="'+escapeAttr(d.mediaUrl)+'" onclick="event.stopPropagation();transcribeDmVoiceMessage(this)">📝 Text me padho</button>');
     } else {
-      content = '<div class="chat-message-text">'+escapeHtml(d.text||"")+'</div>';
+      const msgTxt = d.text || "";
+      const scamWarn = (!mine && isSuspiciousDmMessage(msgTxt))
+        ? '<div class="dm-scam-warn">⚠️ Caution: Unknown/risky link — OTP, PIN ya UPI share mat karo!</div>'
+        : '';
+      content = '<div class="chat-message-text">'+escapeHtml(msgTxt)+'</div>' + scamWarn;
     }
 
     let status = "";
@@ -18610,29 +18779,114 @@ async function renderChatMessages(docs){
       status = '<span class="'+cls+'" title="'+(isRead?'Seen':'Sent')+'">'+tick+'</span>';
     }
 
+    // Build reactions summary directly from embedded reactionsMap (0 extra Firestore reads!)
+    let inlineRxHtml = "";
+    if (d.reactionsMap && typeof d.reactionsMap === "object") {
+      const rxCounts = {};
+      Object.values(d.reactionsMap).forEach(em => { if (em) rxCounts[em] = (rxCounts[em] || 0) + 1; });
+      inlineRxHtml = Object.entries(rxCounts).map(([em, c]) => '<span>'+em+(c>1?" "+c:"")+'</span>').join("");
+    }
+
     html.push('<div class="chat-bubble-row '+(mine?"mine":"")+(same?" same-sender":"")+'">'
       + '<div class="chat-bubble" data-mid="'+escapeAttr(doc.id)+'" data-mine="'+(mine?'1':'0')+'" data-text="'+escapeAttr(d.text||"")+'">'
       + reply + content
       + '<div class="chat-meta">'
       + escapeHtml(dt.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})) + status
       + '</div>'
-      + '<div class="reaction-summary" data-reaction-summary="'+escapeAttr(doc.id)+'"></div>'
+      + '<div class="reaction-summary" data-reaction-summary="'+escapeAttr(doc.id)+'">'+inlineRxHtml+'</div>'
       + '</div>'
       + '</div>');
   }
 
   box.innerHTML = html.join("") || '<p style="color:#888;text-align:center;margin:auto;padding:20px">No messages yet 👋</p>';
-  await Promise.all(rows.map(async doc=>{
-    try{
-      const snap = await db.collection("conversations").doc(currentConversationId).collection("messages").doc(doc.id).collection("reactions").get();
-      const counts = {};
-      snap.forEach(r=>{ const em = r.data().emoji; if(em) counts[em] = (counts[em]||0)+1; });
-      const el = box.querySelector('[data-reaction-summary="'+CSS.escape(doc.id)+'"]');
-      if(el) el.innerHTML = Object.entries(counts).map(([em,c])=>'<span>'+em+(c>1?" "+c:"")+'</span>').join("");
-    }catch(e){}
-  }));
   box.scrollTop = box.scrollHeight;
+
+  // Trigger AI Smart Quick Replies for the latest incoming text message (deduped)
+  const lastRow = rows.length ? rows[rows.length - 1] : null;
+  if (lastRow) {
+    const ld = lastRow.data();
+    if (ld && ld.senderId !== currentUser.uid && !ld.deletedForEveryone && ld.text && (!ld.mediaType || ld.mediaType === "text")) {
+      fetchAndRenderDmSmartReplies(lastRow.id, ld.text);
+    } else {
+      const srBar = document.getElementById("dmSmartRepliesBar");
+      if (srBar) srBar.style.display = "none";
+    }
+  }
 }
+
+function isSuspiciousDmMessage(text){
+  const s = String(text || "");
+  if (!s || !/(https?:\/\/|www\.|\.apk\b)/i.test(s)) return false;
+  if (/\.apk(\b|\?|#)/i.test(s)) return true;
+  if (/https?:\/\/\d{1,3}(?:\.\d{1,3}){3}/i.test(s)) return true;
+  if (/https?:\/\/[^\s]*\.(?:xyz|top|click|zip|mov|gq|tk|ml|cf)\b/i.test(s)) return true;
+  if (/(bit\.ly|tinyurl\.com|cutt\.ly|rb\.gy|is\.gd)/i.test(s) && /(otp|kyc|upi|bank|reward|free\s*recharge|prize|login|verify)/i.test(s)) return true;
+  return false;
+}
+window.isSuspiciousDmMessage = isSuspiciousDmMessage;
+
+window.__dmTranscriptCache = window.__dmTranscriptCache || {};
+async function transcribeDmVoiceMessage(btn){
+  const msgId = btn?.getAttribute("data-tr-id") || "";
+  const url = btn?.getAttribute("data-tr-url") || "";
+  if (!url) return;
+  btn.disabled = true;
+  btn.textContent = "⏳ Converting...";
+  try {
+    const aRes = await fetch(url);
+    if (!aRes.ok) throw new Error("Audio download failed");
+    const blob = await aRes.blob();
+    const base64 = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result || ""));
+      fr.onerror = reject;
+      fr.readAsDataURL(blob);
+    });
+    const ep = typeof getApiUrl === "function" ? getApiUrl("/api/ai/transcribe") : "/api/ai/transcribe";
+    const tRes = await fetch(ep, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ audioBase64: base64, mimeType: blob.type || "audio/webm" })
+    });
+    const tData = await tRes.json().catch(() => ({}));
+    const text = String(tData.text || tData.transcript || "").trim();
+    if (!tRes.ok || !text) throw new Error(tData.error || "Transcribe failed");
+    if (msgId) window.__dmTranscriptCache[msgId] = text;
+    const div = document.createElement("div");
+    div.className = "dm-voice-transcript";
+    div.textContent = "📝 " + text;
+    btn.replaceWith(div);
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = "📝 Text me padho";
+    showToast("⚠️ Voice text me convert nahi ho payi");
+  }
+}
+window.transcribeDmVoiceMessage = transcribeDmVoiceMessage;
+
+let __lastSmartReplyMsgId = "";
+async function fetchAndRenderDmSmartReplies(msgId, text){
+  const bar = document.getElementById("dmSmartRepliesBar");
+  if (!bar || !msgId || !text || __lastSmartReplyMsgId === msgId) return;
+  __lastSmartReplyMsgId = msgId;
+  try {
+    const ep = typeof getApiUrl === "function" ? getApiUrl("/api/ai/smart-replies") : "/api/ai/smart-replies";
+    const res = await fetch(ep, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: String(text).slice(0, 300) })
+    }).catch(() => null);
+    if (!res || !res.ok) return;
+    const data = await res.json().catch(() => null);
+    const replies = Array.isArray(data?.replies) ? data.replies.slice(0, 3) : [];
+    if (!replies.length) { bar.style.display = "none"; return; }
+    bar.innerHTML = replies.map(r =>
+      '<button type="button" class="dm-smart-reply-chip" data-reply="' + escapeAttr(r) + '" onclick="sendQuickDesiChatLine(this.dataset.reply)">✨ ' + escapeHtml(r) + '</button>'
+    ).join("");
+    bar.style.display = "flex";
+  } catch (e) {}
+}
+window.fetchAndRenderDmSmartReplies = fetchAndRenderDmSmartReplies;
 
 function updateComposerButtons(){
   const ci = document.getElementById("chatInput");
@@ -18720,11 +18974,17 @@ window.refreshReactionSummary = refreshReactionSummary;
 async function toggleReaction(mid, emoji){
   if(!currentConversationId || !currentUser) return;
   try{
-    const r = db.collection("conversations").doc(currentConversationId).collection("messages").doc(mid).collection("reactions").doc(currentUser.uid);
-    const snap = await r.get();
-    if(snap.exists && snap.data().emoji === emoji) await r.delete();
-    else await r.set({emoji,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-    await refreshReactionSummary(mid);
+    const msgRef = db.collection("conversations").doc(currentConversationId).collection("messages").doc(mid);
+    const snap = await msgRef.get();
+    const curMap = (snap.exists && snap.data()?.reactionsMap && typeof snap.data().reactionsMap === "object")
+      ? { ...snap.data().reactionsMap }
+      : {};
+    if (curMap[currentUser.uid] === emoji) {
+      delete curMap[currentUser.uid];
+    } else {
+      curMap[currentUser.uid] = emoji;
+    }
+    await msgRef.update({ reactionsMap: curMap });
   }catch(e){ console.error(e); showToast("❌ Reaction failed"); }
 }
 
@@ -21585,9 +21845,11 @@ async function publishStory() {
 }
 window.publishStory = publishStory;
 
+let _storiesUnsubscribe = null;
 function initStoriesSystem() {
   try {
-    db.collection("stories").onSnapshot(snapshot => {
+    if (_storiesUnsubscribe) { try { _storiesUnsubscribe(); } catch(e){} _storiesUnsubscribe = null; }
+    _storiesUnsubscribe = db.collection("stories").limit(60).onSnapshot(snapshot => {
       const active = [];
       const now = Date.now();
       snapshot.forEach(doc => {
@@ -22972,67 +23234,323 @@ window.addEventListener("DOMContentLoaded",()=>{
     window.location.href = "mailto:upcomedyhub@gmail.com?subject="+encodeURIComponent("UPComedyHub Report")+"&body="+body;
   });
 
-  /* ---------- Mobile Number Verification ---------- */
+  /* ---------- Mobile Number Verification (Real Firebase Phone Auth SMS OTP) ---------- */
   (function(){
-    const STORE = "upchVerifiedMobile";
+    const LEGACY_STORE = "upchVerifiedMobile";
     const statusEl = document.getElementById("mobileVerifyStatus");
     const numInput = document.getElementById("mobileNumberInput");
     const sendBtn = document.getElementById("mobileSendOtpBtn");
     const otpWrap = document.getElementById("mobileOtpWrap");
     const otpInput = document.getElementById("mobileOtpInput");
     const otpHint = document.getElementById("mobileOtpHint");
+    const errHint = document.getElementById("mobileErrorHint");
     const verifyBtn = document.getElementById("mobileVerifyBtn");
     const resendBtn = document.getElementById("mobileResendBtn");
     const formPart = document.getElementById("mobileFormPart");
     const verifiedBox = document.getElementById("mobileVerifiedBox");
     const verifiedNumber = document.getElementById("mobileVerifiedNumber");
     const changeBtn = document.getElementById("mobileChangeBtn");
+    const cancelChangeBtn = document.getElementById("mobileCancelChangeBtn");
+    const recaptchaHost = document.getElementById("mobileRecaptchaContainer");
     if(!sendBtn) return;
-    let demoOtp = null, pendingNumber = "";
 
-    function getSaved(){ try{ return JSON.parse(localStorage.getItem(STORE)||"null"); }catch(e){ return null; } }
+    let confirmationResult = null;
+    let updateVerificationId = null;
+    let pendingE164 = "";
+    let recaptchaVerifier = null;
+    let isChanging = false;
+    let isSending = false;
+    let isVerifying = false;
+    let resendTimer = null;
+    let resendLeft = 0;
+
+    // Clear old fake/demo localStorage verification record
+    try { localStorage.removeItem(LEGACY_STORE); } catch(e) {}
+
+    function setError(msg){
+      if(!errHint) return;
+      if(msg){
+        errHint.textContent = msg;
+        errHint.style.display = "block";
+      } else {
+        errHint.textContent = "";
+        errHint.style.display = "none";
+      }
+    }
+
+    function mapPhoneAuthError(err){
+      const code = (err && err.code) || "";
+      switch(code){
+        case "auth/operation-not-allowed":
+          return "SMS OTP abhi Firebase Console me enable nahi hai (Authentication → Sign-in method → Phone enable karein).";
+        case "auth/unauthorized-domain":
+          return "Ye domain Firebase Console ke Authorized Domains list me add nahi hai.";
+        case "auth/captcha-check-failed":
+        case "auth/missing-client-identifier":
+          return "reCAPTCHA security check fail hua. Page reload karke dobara try karein.";
+        case "auth/invalid-phone-number":
+          return "Sahi 10-digit Indian mobile number (+91) daalein.";
+        case "auth/too-many-requests":
+        case "auth/quota-exceeded":
+          return "Abhi bahut zyada OTP requests ho chuki hain. Thodi der baad dobara try karein.";
+        case "auth/credential-already-in-use":
+        case "auth/account-exists-with-different-credential":
+          return "Ye mobile number pehle se kisi doosre account se link hai.";
+        case "auth/invalid-verification-code":
+          return "Galat OTP! SMS me aaya 6-digit code sahi se daalein.";
+        case "auth/code-expired":
+        case "auth/session-expired":
+          return "OTP expire ho gaya hai. Resend OTP dabakar naya code mangwayein.";
+        case "auth/requires-recent-login":
+          return "Security ke liye ek baar logout karke dobara login karein, fir number change karein.";
+        case "auth/network-request-failed":
+          return "Internet connection check karein aur dobara try karein.";
+        default:
+          return "OTP verify nahi ho paya. Thodi der baad dobara try karein.";
+      }
+    }
+
+    function stopResendTimer(){
+      if(resendTimer){ clearInterval(resendTimer); resendTimer = null; }
+      resendLeft = 0;
+      if(resendBtn){
+        resendBtn.disabled = false;
+        resendBtn.textContent = "Resend OTP";
+      }
+    }
+
+    function startResendTimer(seconds){
+      stopResendTimer();
+      resendLeft = seconds || 30;
+      if(!resendBtn) return;
+      resendBtn.disabled = true;
+      resendBtn.textContent = "Resend OTP (" + resendLeft + "s)";
+      resendTimer = setInterval(()=>{
+        resendLeft--;
+        if(resendLeft <= 0){
+          stopResendTimer();
+        } else if(resendBtn){
+          resendBtn.textContent = "Resend OTP (" + resendLeft + "s)";
+        }
+      }, 1000);
+    }
+
+    function resetRecaptcha(){
+      try {
+        if(recaptchaVerifier && typeof recaptchaVerifier.clear === "function"){
+          recaptchaVerifier.clear();
+        }
+      } catch(e) {}
+      recaptchaVerifier = null;
+      if(recaptchaHost) recaptchaHost.innerHTML = "";
+    }
+
+    function getRecaptchaVerifier(){
+      if(typeof firebase === "undefined" || !firebase.auth || !firebase.auth.RecaptchaVerifier){
+        throw new Error("Firebase Phone Auth SDK ready nahi hai.");
+      }
+      resetRecaptcha();
+      recaptchaVerifier = new firebase.auth.RecaptchaVerifier(recaptchaHost, {
+        size: "invisible",
+        callback: function(){},
+        "expired-callback": function(){
+          setError("Security check expire ho gaya. Send OTP dobara dabayein.");
+        }
+      });
+      return recaptchaVerifier;
+    }
+
+    function getVerifiedPhone(){
+      return (currentUser && currentUser.phoneNumber) ? String(currentUser.phoneNumber) : "";
+    }
+
     function refresh(){
-      const s = getSaved();
-      if(statusEl) statusEl.textContent = (s && s.number) ? "Verified" : "Not verified";
-      if(s && s.number){
-        if(verifiedNumber) verifiedNumber.textContent = "+91 "+s.number;
+      const verified = getVerifiedPhone();
+      if(statusEl) statusEl.textContent = verified ? "Verified" : "Not verified";
+      if(verified && !isChanging){
+        if(verifiedNumber) verifiedNumber.textContent = verified;
         if(formPart) formPart.style.display = "none";
         if(verifiedBox) verifiedBox.style.display = "block";
+        if(cancelChangeBtn) cancelChangeBtn.style.display = "none";
+        stopResendTimer();
+        setError("");
       } else {
         if(formPart) formPart.style.display = "block";
         if(verifiedBox) verifiedBox.style.display = "none";
-        if(otpWrap) otpWrap.style.display = "none";
+        if(cancelChangeBtn) cancelChangeBtn.style.display = (verified && isChanging) ? "inline-block" : "none";
+        if(!confirmationResult && !updateVerificationId && otpWrap){
+          otpWrap.style.display = "none";
+        }
       }
     }
-    function sendOtp(){
-      const num = (numInput.value||"").replace(/\D/g,"");
-      if(num.length !== 10){ showToast("⚠️ Sahi 10-digit mobile number daalein"); return; }
-      pendingNumber = num;
-      demoOtp = String(Math.floor(100000 + Math.random()*900000));
-      if(otpWrap) otpWrap.style.display = "block";
-      if(otpInput) otpInput.value = "";
-      if(otpHint) otpHint.textContent = "OTP bhej diya gaya +91 "+num+" par (Demo OTP: "+demoOtp+")";
-      if(otpInput) otpInput.focus();
-      showToast("📲 OTP bhej diya gaya");
+
+    async function sendOtp(){
+      if(isSending) return;
+      setError("");
+      if(!currentUser){
+        setError("Mobile number verify karne ke liye pehle login karein.");
+        showToast("⚠️ Pehle login karein");
+        if(typeof window.openLoginScreen === "function") window.openLoginScreen();
+        return;
+      }
+      const num = (numInput.value || "").replace(/\D/g, "");
+      if(!/^[6-9]\d{9}$/.test(num)){
+        setError("Sahi 10-digit Indian mobile number daalein (6, 7, 8 ya 9 se shuru).");
+        showToast("⚠️ Sahi 10-digit mobile number daalein");
+        return;
+      }
+      const targetE164 = "+91" + num;
+      if(getVerifiedPhone() === targetE164 && !isChanging){
+        showToast("✅ Ye number pehle se verified hai!");
+        refresh();
+        return;
+      }
+
+      isSending = true;
+      confirmationResult = null;
+      updateVerificationId = null;
+      pendingE164 = targetE164;
+      const prevBtnHtml = sendBtn.innerHTML;
+      sendBtn.disabled = true;
+      sendBtn.textContent = "Sending OTP...";
+      if(resendBtn) resendBtn.disabled = true;
+
+      try {
+        const verifier = getRecaptchaVerifier();
+        await verifier.render();
+        const hasLinkedPhone = Boolean(getVerifiedPhone());
+
+        if(!hasLinkedPhone){
+          try {
+            confirmationResult = await currentUser.linkWithPhoneNumber(targetE164, verifier);
+          } catch(linkErr){
+            if(linkErr && linkErr.code === "auth/provider-already-linked"){
+              const freshVerifier = getRecaptchaVerifier();
+              await freshVerifier.render();
+              const provider = new firebase.auth.PhoneAuthProvider();
+              updateVerificationId = await provider.verifyPhoneNumber(targetE164, freshVerifier);
+            } else {
+              throw linkErr;
+            }
+          }
+        } else {
+          const provider = new firebase.auth.PhoneAuthProvider();
+          updateVerificationId = await provider.verifyPhoneNumber(targetE164, verifier);
+        }
+
+        if(otpWrap) otpWrap.style.display = "block";
+        if(otpInput) otpInput.value = "";
+        if(otpHint) otpHint.textContent = "Real SMS OTP " + targetE164 + " par bhej diya gaya hai. SMS aane me 10–30 second lag sakte hain.";
+        if(otpInput) otpInput.focus();
+        startResendTimer(30);
+        showToast("📲 SMS OTP bhej diya gaya");
+      } catch(err){
+        resetRecaptcha();
+        stopResendTimer();
+        const msg = mapPhoneAuthError(err);
+        setError(msg);
+        showToast("❌ " + (msg.length > 60 ? "OTP nahi ja paya" : msg));
+      } finally {
+        isSending = false;
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = prevBtnHtml;
+      }
     }
+
     sendBtn.addEventListener("click", sendOtp);
-    if(resendBtn) resendBtn.addEventListener("click", sendOtp);
-    if(verifyBtn) verifyBtn.addEventListener("click", ()=>{
-      const code = (otpInput.value||"").replace(/\D/g,"");
-      if(!demoOtp){ showToast("⚠️ Pehle OTP bhejein"); return; }
-      if(code.length !== 6){ showToast("⚠️ 6-digit OTP daalein"); return; }
-      if(code !== demoOtp){ showToast("❌ Galat OTP, dobara try karein"); return; }
-      localStorage.setItem(STORE, JSON.stringify({number:pendingNumber, verifiedAt:Date.now()}));
-      showToast("✅ Mobile number verify ho gaya!");
-      refresh();
+    if(resendBtn) resendBtn.addEventListener("click", ()=>{
+      if(resendLeft > 0) return;
+      sendOtp();
     });
+
+    if(verifyBtn) verifyBtn.addEventListener("click", async ()=>{
+      if(isVerifying) return;
+      setError("");
+      if(!currentUser){
+        setError("Session expire ho gaya. Dobara login karein.");
+        return;
+      }
+      if(!confirmationResult && !updateVerificationId){
+        setError("Pehle Send OTP dabakar SMS code mangwayein.");
+        showToast("⚠️ Pehle OTP bhejein");
+        return;
+      }
+      const code = (otpInput.value || "").replace(/\D/g, "");
+      if(code.length !== 6){
+        setError("SMS me aaya 6-digit OTP daalein.");
+        showToast("⚠️ 6-digit OTP daalein");
+        return;
+      }
+
+      isVerifying = true;
+      const prevVerifyHtml = verifyBtn.innerHTML;
+      verifyBtn.disabled = true;
+      verifyBtn.textContent = "Verifying...";
+
+      try {
+        if(confirmationResult){
+          await confirmationResult.confirm(code);
+        } else {
+          const cred = firebase.auth.PhoneAuthProvider.credential(updateVerificationId, code);
+          await currentUser.updatePhoneNumber(cred);
+        }
+
+        const verifiedE164 = (currentUser && currentUser.phoneNumber) || pendingE164;
+        if(db && currentUser){
+          try {
+            await db.collection("users").doc(currentUser.uid).set({
+              phoneNumber: verifiedE164,
+              phoneVerified: true,
+              phoneVerifiedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+          } catch(dbErr){
+            console.warn("Private phone sync notice:", dbErr && dbErr.message);
+          }
+        }
+
+        confirmationResult = null;
+        updateVerificationId = null;
+        isChanging = false;
+        if(otpInput) otpInput.value = "";
+        if(numInput) numInput.value = "";
+        resetRecaptcha();
+        stopResendTimer();
+        showToast("✅ Mobile number verify ho gaya!");
+        refresh();
+      } catch(err){
+        const msg = mapPhoneAuthError(err);
+        setError(msg);
+        showToast("❌ " + (msg.length > 60 ? "OTP galat ya expire ho gaya" : msg));
+      } finally {
+        isVerifying = false;
+        verifyBtn.disabled = false;
+        verifyBtn.innerHTML = prevVerifyHtml;
+      }
+    });
+
     if(changeBtn) changeBtn.addEventListener("click", ()=>{
-      localStorage.removeItem(STORE);
+      isChanging = true;
+      confirmationResult = null;
+      updateVerificationId = null;
+      setError("");
       if(numInput) numInput.value = "";
       if(otpInput) otpInput.value = "";
-      demoOtp = null;
+      if(otpWrap) otpWrap.style.display = "none";
+      stopResendTimer();
+      refresh();
+      if(numInput) numInput.focus();
+    });
+
+    if(cancelChangeBtn) cancelChangeBtn.addEventListener("click", ()=>{
+      isChanging = false;
+      confirmationResult = null;
+      updateVerificationId = null;
+      resetRecaptcha();
+      stopResendTimer();
+      setError("");
       refresh();
     });
+
     window.upchRefreshMobile = refresh;
     refresh();
   })();
@@ -23514,6 +24032,7 @@ auth.onAuthStateChanged(async (user)=>{
   updateProfileUI();
   refreshAllVideoActions();
   initStoriesSystem();
+  if(typeof window.upchRefreshMobile === "function") window.upchRefreshMobile();
 });
 
 /* ---------- INSTAGRAM-STYLE LOGIN SCREEN ---------- */
@@ -25259,47 +25778,9 @@ async function searchWikimediaHighResImageClient(englishQuery){
   return "";
 }
 
-const ZYRO_AI_IMAGE_STYLES = {
-  auto: { label: "Auto", suffix: "" },
-  realistic: { label: "Realistic", suffix: ", photorealistic DSLR photography, natural cinematic lighting, crisp 8k focus, lifelike textures" },
-  anime: { label: "Anime", suffix: ", vibrant modern anime illustration style, expressive crisp lineart, cel shading, studio quality" },
-  "3d": { label: "3D", suffix: ", ultra-detailed 3D CGI render, smooth Pixar-inspired stylized lighting, global illumination, octane render" },
-  cyberpunk: { label: "Cyberpunk", suffix: ", neon cyberpunk futuristic aesthetic, glowing cyan and magenta reflections, moody night rain, sci-fi atmosphere" },
-  poster: { label: "Poster", suffix: ", bold cinematic movie poster composition, dramatic rim lighting, epic scale, high contrast theatrical art" }
-};
-const ZYRO_AI_STYLE_STORAGE_KEY = "zyro_ai_img_style_v1";
-
-function getZyroAIImageStyle(){
-  try {
-    const saved = localStorage.getItem(ZYRO_AI_STYLE_STORAGE_KEY) || "auto";
-    return ZYRO_AI_IMAGE_STYLES[saved] ? saved : "auto";
-  } catch (e) {
-    return "auto";
-  }
-}
-function syncZyroAIStyleChips(){
-  const active = getZyroAIImageStyle();
-  document.querySelectorAll("#zyroAiStyleBar .zai-style-chip").forEach(btn => {
-    btn.classList.toggle("active", btn.getAttribute("data-style") === active);
-  });
-}
-function setZyroAIImageStyle(styleKey, silent){
-  const safeKey = ZYRO_AI_IMAGE_STYLES[styleKey] ? styleKey : "auto";
-  try { localStorage.setItem(ZYRO_AI_STYLE_STORAGE_KEY, safeKey); } catch (e) {}
-  syncZyroAIStyleChips();
-  if (!silent && typeof showToast === "function") {
-    showToast("🎨 Image style: " + ZYRO_AI_IMAGE_STYLES[safeKey].label);
-  }
-}
-window.getZyroAIImageStyle = getZyroAIImageStyle;
-window.setZyroAIImageStyle = setZyroAIImageStyle;
-window.syncZyroAIStyleChips = syncZyroAIStyleChips;
-
 async function generateImage(prompt, returnFullMeta = false){
   const clean = (prompt || "").trim() || "futuristic flying car";
-  const selectedStyle = getZyroAIImageStyle();
-  const styleSuffix = (ZYRO_AI_IMAGE_STYLES[selectedStyle] && ZYRO_AI_IMAGE_STYLES[selectedStyle].suffix) || "";
-  const englishTranslated = translateHindiPromptClient(clean) + styleSuffix;
+  const englishTranslated = translateHindiPromptClient(clean);
   // Prioritize primary backend (Vercel on GitHub Pages, local API on local/Vercel) so Cloudflare Flux & Gemini Image run FIRST before any fallback!
   const primaryApiEp = typeof getApiUrl === "function" ? getApiUrl("/api/ai/image") : "/api/ai/image";
   const postEndpoints = [primaryApiEp];
@@ -25597,7 +26078,7 @@ window.unlockAndGeneratePaidImage = async function(rawPrompt){
   if (box) {
     box.insertAdjacentHTML("beforeend",
       '<div class="zai-msg-ai" id="' + typingId + '" style="margin-top:16px">' +
-        '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
+        '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'zyro-z-logo-192.png\'" alt="Zyro AI"></div>' +
         '<div class="zai-ai-body" style="color:#fbbf24;font-style:italic">✨ 500 Tokens unlocked — generating your image...</div>' +
       '</div>');
     if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
@@ -25738,7 +26219,6 @@ function renderAIHistory(){
   migrateLegacyZyroHistoryIfNeeded();
   renderZyroAISidebar();
   updateZyroGwsStatusUI();
-  if (typeof syncZyroAIStyleChips === "function") syncZyroAIStyleChips();
 
   const box = document.getElementById("zyroAiMessages");
   const scrollArea = document.getElementById("zyroAiScrollArea");
@@ -25751,7 +26231,7 @@ function renderAIHistory(){
       '<div class="zai-welcome">' +
         '<div class="zai-welcome-orb-wrap">' +
           '<div class="zai-welcome-logo">' +
-            '<img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI">' +
+            '<img src="zyro-ai-logo.png" onerror="this.src=\'zyro-z-logo-192.png\'" alt="Zyro AI">' +
           '</div>' +
         '</div>' +
         '<div class="zai-welcome-title">Hi, how can I help you <span class="zai-today-grad">today?</span></div>' +
@@ -25802,21 +26282,22 @@ function renderAIHistory(){
       if(m.text){
         uInner += '<div>' + formatZyroAIText(m.text) + '</div>';
       }
-      const editBtnHtml = (idx === lastUserIdx && !imgUrl && m.text)
-        ? '<button type="button" class="zai-user-edit-btn" onclick="editLastZyroUserMessage()" title="Edit & Resend">✏️ Edit</button>'
-        : '';
-      return '<div class="zai-user-wrap"><div class="zai-msg-user">' + uInner + '</div>' + editBtnHtml + '</div>';
+      const canEdit = Boolean(!imgUrl && m.text);
+      return '<div class="zai-user-wrap">' +
+        '<div class="zai-msg-user" data-user-idx="' + idx + '" data-user-text="' + escapeAttr(m.text || "") + '" data-can-edit="' + (canEdit ? "1" : "0") + '">' +
+          uInner +
+        '</div>' +
+      '</div>';
     } else {
       let aiInner = "";
       if(imgUrl && isSafeZyroMediaUrl(imgUrl)){
         const sharePrompt = (m.text || "Zyro AI Image").slice(0, 120);
-        const waText = encodeURIComponent("Dekho ye AI image maine Zyro Play par banayi hai! 🔥\n" + sharePrompt + ( /^https?:\/\//i.test(imgUrl) ? ("\n" + imgUrl) : "\nhttps://upcomedyhub.github.io" ));
-        aiInner += '<div class="zai-img-wrap">' +
-          '<img src="' + escapeAttr(imgUrl) + '" alt="AI Generated" onclick="openChatLightbox(this.src)">' +
-          '<div class="zai-img-actions">' +
-            '<button type="button" class="zai-img-action-btn" data-dl-url="' + escapeAttr(imgUrl) + '" data-dl-name="' + escapeAttr(msgId) + '" onclick="downloadZyroAIImage(this)">⬇️ Download</button>' +
-            '<a class="zai-img-action-btn wa" href="https://wa.me/?text=' + waText + '" target="_blank" rel="noopener noreferrer">📲 WhatsApp Share</a>' +
-          '</div>' +
+        aiInner += '<div class="zai-img-wrap" data-ai-img="' + escapeAttr(imgUrl) + '" data-ai-name="' + escapeAttr(msgId) + '" data-ai-prompt="' + escapeAttr(sharePrompt) + '" onclick="openChatLightbox(this.dataset.aiImg, { aiImage: true, name: this.dataset.aiName, prompt: this.dataset.aiPrompt })" title="Tap to view, download & share">' +
+          '<img class="zai-gen-img" src="' + escapeAttr(imgUrl) + '" alt="AI Generated">' +
+          '<span class="zai-img-watermark">' +
+            '<img src="zyro-ai-logo.png" onerror="this.src=\'zyro-z-logo-192.png\'" alt="">' +
+            '<span>Made with Zyro AI</span>' +
+          '</span>' +
         '</div>';
       }
       if(m.text){
@@ -25867,22 +26348,19 @@ function renderAIHistory(){
       const dislikedClass = m.reaction === "dislike" ? " disliked" : "";
 
       const regenBtnHtml = (idx === lastAiIdx && lastUserIdx >= 0 && lastUserIdx < idx)
-        ? '<button type="button" class="zai-action-btn" onclick="regenerateLastZyroAIReply()" title="Regenerate response" aria-label="Regenerate response">' +
+        ? '<button type="button" class="zai-action-btn" onclick="regenerateLastZyroAIReply()" title="Regenerate" aria-label="Regenerate response">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>' +
-            '<span>Regenerate</span>' +
           '</button>'
         : '';
 
       const actions = (m.text || regenBtnHtml) ? (
         '<div class="zai-ai-actions">' +
           (m.text ? (
-            '<button type="button" class="zai-action-btn" onclick="copyZyroAIText(this)" data-text="' + escapeAttr(m.text) + '" title="Copy">' +
+            '<button type="button" class="zai-action-btn" onclick="copyZyroAIText(this)" data-text="' + escapeAttr(m.text) + '" title="Copy" aria-label="Copy">' +
               '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>' +
-              '<span>Copy</span>' +
             '</button>' +
-            '<button type="button" class="zai-action-btn" onclick="speakAIText(this)" data-text="' + escapeAttr(m.text) + '" title="Listen">' +
+            '<button type="button" class="zai-action-btn" onclick="speakAIText(this)" data-text="' + escapeAttr(m.text) + '" title="Listen" aria-label="Listen">' +
               '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>' +
-              '<span>Listen</span>' +
             '</button>'
           ) : '') +
           regenBtnHtml +
@@ -25916,19 +26394,20 @@ function renderAIHistory(){
         '</div>'
       ) : '';
       return '<div class="zai-msg-ai">' +
-        '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
+        '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'zyro-z-logo-192.png\'" alt="Zyro AI"></div>' +
         '<div class="zai-ai-body">' + aiInner + sourcesHtml + toolChipsHtml + actions + '</div>' +
       '</div>';
     }
   }).join("") + '</div>';
 
+  bindZyroUserBubbleLongPress();
   if(scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
 }
 
-const ZAI_COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>Copy</span>';
-const ZAI_COPIED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg><span>Copied</span>';
-const ZAI_LISTEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg><span>Listen</span>';
-const ZAI_STOP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2" ry="2"></rect></svg><span>Stop</span>';
+const ZAI_COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+const ZAI_COPIED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+const ZAI_LISTEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
+const ZAI_STOP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2.5" ry="2.5"></rect></svg>';
 
 function copyZyroAIText(btn){
   const text = btn?.dataset?.text || "";
@@ -25936,7 +26415,13 @@ function copyZyroAIText(btn){
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(() => {
       btn.innerHTML = ZAI_COPIED_SVG;
-      setTimeout(() => { if(btn) btn.innerHTML = ZAI_COPY_SVG; }, 1600);
+      btn.classList.add("copied");
+      setTimeout(() => {
+        if(btn){
+          btn.innerHTML = ZAI_COPY_SVG;
+          btn.classList.remove("copied");
+        }
+      }, 1600);
       showToast("✅ Copied to clipboard");
     }).catch(() => {});
   }
@@ -26001,20 +26486,112 @@ async function regenerateLastZyroAIReply(){
 }
 window.regenerateLastZyroAIReply = regenerateLastZyroAIReply;
 
-async function editLastZyroUserMessage(){
+function closeZyroUserCtxMenu(){
+  const old = document.getElementById("zyroUserCtxMenu");
+  if(old) old.remove();
+  document.querySelectorAll(".zai-msg-user.lp-active").forEach(el => el.classList.remove("lp-active"));
+}
+function openZyroUserCtxMenu(bubbleEl){
+  if(!bubbleEl) return;
+  closeZyroUserCtxMenu();
+  const idx = parseInt(bubbleEl.getAttribute("data-user-idx"), 10);
+  const text = bubbleEl.getAttribute("data-user-text") || "";
+  const canEdit = bubbleEl.getAttribute("data-can-edit") === "1";
+  if(!text && !canEdit) return;
+  bubbleEl.classList.add("lp-active");
+  try { if(navigator.vibrate) navigator.vibrate(14); } catch(e) {}
+
+  const menu = document.createElement("div");
+  menu.id = "zyroUserCtxMenu";
+  menu.className = "zai-user-ctx-menu";
+
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.className = "zai-user-ctx-btn";
+  copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span>';
+  copyBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    closeZyroUserCtxMenu();
+    if(text && navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(() => showToast("✅ Message copied")).catch(() => {});
+    }
+  });
+  menu.appendChild(copyBtn);
+
+  if(canEdit && Number.isInteger(idx) && idx >= 0){
+    const div = document.createElement("span");
+    div.className = "zai-user-ctx-divider";
+    menu.appendChild(div);
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "zai-user-ctx-btn";
+    editBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>Edit</span>';
+    editBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      closeZyroUserCtxMenu();
+      editZyroUserMessageByIndex(idx);
+    });
+    menu.appendChild(editBtn);
+  }
+
+  document.body.appendChild(menu);
+  const rect = bubbleEl.getBoundingClientRect();
+  const mw = menu.offsetWidth || 156;
+  const mh = menu.offsetHeight || 44;
+  let left = rect.right - mw;
+  if(left < 12) left = 12;
+  if(left + mw > window.innerWidth - 12) left = window.innerWidth - mw - 12;
+  let top = rect.bottom + 8;
+  if(top + mh > window.innerHeight - 90){
+    top = Math.max(16, rect.top - mh - 8);
+  }
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
+}
+function bindZyroUserBubbleLongPress(){
+  document.querySelectorAll("#zyroAiMessages .zai-msg-user").forEach(bubble => {
+    if(bubble.dataset.lpBound === "1") return;
+    bubble.dataset.lpBound = "1";
+    let timer = null;
+    let moved = false;
+    bubble.addEventListener("touchstart", () => {
+      moved = false;
+      timer = setTimeout(() => {
+        if(!moved) openZyroUserCtxMenu(bubble);
+      }, 420);
+    }, { passive: true });
+    bubble.addEventListener("touchmove", () => {
+      moved = true;
+      if(timer){ clearTimeout(timer); timer = null; }
+    }, { passive: true });
+    bubble.addEventListener("touchend", () => {
+      if(timer){ clearTimeout(timer); timer = null; }
+    });
+    bubble.addEventListener("touchcancel", () => {
+      if(timer){ clearTimeout(timer); timer = null; }
+    });
+    bubble.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      openZyroUserCtxMenu(bubble);
+    });
+  });
+}
+if(!window.__zyroCtxDismissBound){
+  window.__zyroCtxDismissBound = true;
+  document.addEventListener("click", (e) => {
+    if(!e.target.closest("#zyroUserCtxMenu")) closeZyroUserCtxMenu();
+  });
+  document.addEventListener("scroll", () => closeZyroUserCtxMenu(), true);
+}
+
+async function editZyroUserMessageByIndex(targetIdx){
   if (window.__zyroAiBusy) return;
   const h = loadAIHistory();
-  if (!h.length) return;
-  let lastUserIdx = -1;
-  for (let i = h.length - 1; i >= 0; i--) {
-    if (h[i] && h[i].role === "user") {
-      lastUserIdx = i;
-      break;
-    }
-  }
-  if (lastUserIdx < 0) return;
-  const lastUserMsg = h[lastUserIdx];
-  const oldText = String(lastUserMsg.text || "").trim();
+  if (!h.length || targetIdx < 0 || targetIdx >= h.length) return;
+  const msg = h[targetIdx];
+  if (!msg || msg.role !== "user") return;
+  const oldText = String(msg.text || "").trim();
   const edited = await (typeof window.zyroPromptDialog === "function"
     ? window.zyroPromptDialog({
         title: "✏️ Edit Prompt",
@@ -26028,12 +26605,22 @@ async function editLastZyroUserMessage(){
   if (edited === null) return;
   const cleanEdited = String(edited).trim();
   if (!cleanEdited) return;
-  const trimmed = h.slice(0, lastUserIdx);
+  const trimmed = h.slice(0, targetIdx);
   saveAIHistory(trimmed);
   renderAIHistory();
   prefillAndSendZyroAI(cleanEdited);
 }
+async function editLastZyroUserMessage(){
+  const h = loadAIHistory();
+  for (let i = h.length - 1; i >= 0; i--) {
+    if (h[i] && h[i].role === "user") {
+      return editZyroUserMessageByIndex(i);
+    }
+  }
+}
+window.editZyroUserMessageByIndex = editZyroUserMessageByIndex;
 window.editLastZyroUserMessage = editLastZyroUserMessage;
+window.closeZyroUserCtxMenu = closeZyroUserCtxMenu;
 
 function speakAIText(btn) {
   if (!("speechSynthesis" in window)) {
@@ -26046,15 +26633,16 @@ function speakAIText(btn) {
   if (window.speechSynthesis.speaking) {
     window.speechSynthesis.cancel();
     btn.innerHTML = ZAI_LISTEN_SVG;
+    btn.classList.remove("speaking");
     return;
   }
 
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "hi-IN";
   u.rate = 1.0;
-  u.onstart = () => { btn.innerHTML = ZAI_STOP_SVG; };
-  u.onend = () => { btn.innerHTML = ZAI_LISTEN_SVG; };
-  u.onerror = () => { btn.innerHTML = ZAI_LISTEN_SVG; };
+  u.onstart = () => { btn.innerHTML = ZAI_STOP_SVG; btn.classList.add("speaking"); };
+  u.onend = () => { btn.innerHTML = ZAI_LISTEN_SVG; btn.classList.remove("speaking"); };
+  u.onerror = () => { btn.innerHTML = ZAI_LISTEN_SVG; btn.classList.remove("speaking"); };
   window.speechSynthesis.speak(u);
 }
 window.speakAIText = speakAIText;
@@ -26619,7 +27207,7 @@ async function summarizeZyroDriveDoc(fileId, fileName, mimeType){
   if (box) {
     box.insertAdjacentHTML("beforeend",
       '<div class="zai-msg-ai" id="' + typingId + '" style="margin-top:16px">' +
-        '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
+        '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'zyro-z-logo-192.png\'" alt="Zyro AI"></div>' +
         '<div class="zai-ai-body" style="color:#a5b4fc;font-style:italic">Reading "' + escapeHtml(fileName) + '" from Google Drive...</div>' +
       '</div>');
     if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
@@ -26936,8 +27524,21 @@ let zyroMediaRecorder = null;
 let zyroAudioChunks = [];
 let zyroIsRecordingVoice = false;
 let zyroVoiceSilenceTimer = null;
+let zyroVoiceAutoSendTimer = null;
 let zyroVoiceFinalTranscript = "";
 let zyroVoiceHasSent = false;
+
+const ZAI_MIC_ICON_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>';
+const ZAI_MIC_STOP_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="none"><rect x="5" y="5" width="14" height="14" rx="3" ry="3"/></svg>';
+
+function setZyroMicButtonState(isRecording){
+  const micBtn = document.getElementById("zyroVoiceMicBtn");
+  if (!micBtn) return;
+  micBtn.classList.toggle("recording", Boolean(isRecording));
+  micBtn.innerHTML = isRecording ? ZAI_MIC_STOP_ICON_SVG : ZAI_MIC_ICON_SVG;
+  micBtn.title = isRecording ? "Stop Recording" : "Voice Input";
+  micBtn.setAttribute("aria-label", isRecording ? "Stop Recording" : "Voice Input");
+}
 
 function normalizeHinglishVoiceText(rawText){
   if (!rawText) return "";
@@ -27046,18 +27647,17 @@ async function startZyroMediaRecorderFallback(){
     zyroMediaRecorder.start(250);
   } catch (micErr) {
     zyroIsRecordingVoice = false;
-    if (micBtn) micBtn.classList.remove("recording");
+    setZyroMicButtonState(false);
     if (input) input.placeholder = "Ask Zyro AI anything...";
   }
 }
 
 async function toggleZyroVoiceInput(){
-  const micBtn = document.getElementById("zyroVoiceMicBtn");
   const input = document.getElementById("zyroAiInput");
 
-  // If already recording, stop and send immediately!
+  // If already recording, stop and send captured speech once cleanly
   if (zyroIsRecordingVoice) {
-    stopZyroVoiceInput(false);
+    stopZyroVoiceInput(false, false);
     return;
   }
 
@@ -27065,10 +27665,11 @@ async function toggleZyroVoiceInput(){
   zyroVoiceFinalTranscript = "";
   zyroVoiceHasSent = false;
   if (zyroVoiceSilenceTimer) { clearTimeout(zyroVoiceSilenceTimer); zyroVoiceSilenceTimer = null; }
+  if (zyroVoiceAutoSendTimer) { clearTimeout(zyroVoiceAutoSendTimer); zyroVoiceAutoSendTimer = null; }
 
-  if (micBtn) micBtn.classList.add("recording");
+  setZyroMicButtonState(true);
   if (input) {
-    input.placeholder = "Listening...";
+    input.placeholder = "Listening... (tap Stop square to finish)";
   }
 
   // IMPORTANT: NEVER run SpeechRecognition and getUserMedia() simultaneously (causes Android mic hardware conflict!)
@@ -27083,6 +27684,7 @@ async function toggleZyroVoiceInput(){
       zyroVoiceRec.maxAlternatives = 1;
 
       zyroVoiceRec.onresult = (event) => {
+        if (zyroVoiceHasSent) return;
         let finalPart = "";
         let interimPart = "";
         for (let i = 0; i < event.results.length; i++) {
@@ -27102,7 +27704,7 @@ async function toggleZyroVoiceInput(){
         if (zyroVoiceSilenceTimer) clearTimeout(zyroVoiceSilenceTimer);
         if (zyroVoiceFinalTranscript.length >= 2) {
           zyroVoiceSilenceTimer = setTimeout(() => {
-            if (zyroIsRecordingVoice) stopZyroVoiceInput(true);
+            if (zyroIsRecordingVoice && !zyroVoiceHasSent) stopZyroVoiceInput(true, false);
           }, 2000);
         }
       };
@@ -27111,12 +27713,12 @@ async function toggleZyroVoiceInput(){
         const errCode = ev && ev.error ? ev.error : "";
         if (errCode === "not-allowed" || errCode === "service-not-allowed") {
           zyroIsRecordingVoice = false;
-          if (micBtn) micBtn.classList.remove("recording");
+          setZyroMicButtonState(false);
           if (input) input.placeholder = "Ask Zyro AI anything...";
           return;
         }
         // If browser speech service fails (network/audio-capture) and no text yet, switch cleanly to Whisper recorder!
-        if (!zyroVoiceFinalTranscript && zyroIsRecordingVoice && (errCode === "audio-capture" || errCode === "network" || errCode === "aborted")) {
+        if (!zyroVoiceFinalTranscript && zyroIsRecordingVoice && !zyroVoiceHasSent && (errCode === "audio-capture" || errCode === "network" || errCode === "aborted")) {
           try { zyroVoiceRec.abort(); } catch (e) {}
           zyroVoiceRec = null;
           startZyroMediaRecorderFallback();
@@ -27124,8 +27726,8 @@ async function toggleZyroVoiceInput(){
       };
 
       zyroVoiceRec.onend = () => {
-        if (zyroIsRecordingVoice) {
-          stopZyroVoiceInput(true);
+        if (zyroIsRecordingVoice && !zyroVoiceHasSent) {
+          stopZyroVoiceInput(true, false);
         }
       };
 
@@ -27140,29 +27742,39 @@ async function toggleZyroVoiceInput(){
   await startZyroMediaRecorderFallback();
 }
 
-function stopZyroVoiceInput(autoTriggered = false){
+function stopZyroVoiceInput(autoTriggered = false, skipAutoSend = false){
   const wasUsingMediaRecorder = Boolean(zyroMediaRecorder && zyroMediaRecorder.state !== "inactive");
   zyroIsRecordingVoice = false;
   if (zyroVoiceSilenceTimer) { clearTimeout(zyroVoiceSilenceTimer); zyroVoiceSilenceTimer = null; }
+  if (zyroVoiceAutoSendTimer) { clearTimeout(zyroVoiceAutoSendTimer); zyroVoiceAutoSendTimer = null; }
+  if (skipAutoSend) {
+    zyroVoiceHasSent = true;
+    zyroVoiceFinalTranscript = "";
+  }
 
-  const micBtn = document.getElementById("zyroVoiceMicBtn");
   const input = document.getElementById("zyroAiInput");
-  if (micBtn) micBtn.classList.remove("recording");
+  setZyroMicButtonState(false);
   if (input && !wasUsingMediaRecorder) input.placeholder = "Ask Zyro AI anything...";
 
   if (zyroVoiceRec) {
-    try { zyroVoiceRec.stop(); } catch (e) {}
+    try {
+      if (skipAutoSend && typeof zyroVoiceRec.abort === "function") zyroVoiceRec.abort();
+      else zyroVoiceRec.stop();
+    } catch (e) {}
     zyroVoiceRec = null;
   }
   if (wasUsingMediaRecorder) {
     try { zyroMediaRecorder.stop(); } catch (e) {}
     return;
   }
+  if (skipAutoSend) return;
 
   // Auto-send captured speech transcript once cleanly
-  setTimeout(() => {
+  zyroVoiceAutoSendTimer = setTimeout(() => {
+    zyroVoiceAutoSendTimer = null;
+    if (zyroVoiceHasSent) return;
     const captured = normalizeHinglishVoiceText((input ? input.value.trim() : "") || zyroVoiceFinalTranscript);
-    if (captured.length >= 1 && !zyroVoiceHasSent) {
+    if (captured.length >= 1) {
       if (input) {
         input.value = captured;
         autoResizeZyroInput(input);
@@ -27181,6 +27793,11 @@ async function sendZyroAIMessage(){
   const text = input ? input.value.trim() : "";
   const attachedImage = window.__zyroPendingImageDataUrl || "";
   if(!text && !attachedImage) return;
+  // Prevent double-send if user taps Send while mic recording or auto-send timer is active
+  if (zyroIsRecordingVoice || zyroVoiceSilenceTimer || zyroVoiceAutoSendTimer) {
+    stopZyroVoiceInput(false, true);
+  }
+  zyroVoiceHasSent = true;
   window.__zyroAiBusy = true;
   try {
 
@@ -27206,7 +27823,7 @@ async function sendZyroAIMessage(){
     if(box){
       box.insertAdjacentHTML("beforeend",
         '<div class="zai-msg-ai" id="' + typingId + '" style="margin-top:16px">' +
-          '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
+          '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'zyro-z-logo-192.png\'" alt="Zyro AI"></div>' +
           '<div class="zai-ai-body" style="color:#a5b4fc;font-style:italic">✨ Zyro AI is thinking...</div>' +
         '</div>');
       if(scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
@@ -27280,7 +27897,7 @@ async function sendZyroAIMessage(){
   if(box){
     box.insertAdjacentHTML("beforeend",
       '<div class="zai-msg-ai" id="' + typingId + '" style="margin-top:16px">' +
-        '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'/assets/aistudio/file_000000008a1082089c10912197b4ed76_b1559f69.png\'" alt="Zyro AI"></div>' +
+        '<div class="zai-ai-avatar"><img src="zyro-ai-logo.png" onerror="this.src=\'zyro-z-logo-192.png\'" alt="Zyro AI"></div>' +
         '<div class="zai-ai-body" style="color:#a5b4fc;font-style:italic">' + loadingMsg + '</div>' +
       '</div>');
     if(scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
@@ -27324,7 +27941,7 @@ async function sendZyroAIMessage(){
       await incrementPhotoCount(activeUid);
       document.getElementById(typingId)?.remove();
       const caption = "यह रही तेरी शानदार फोटो मेरे भाई! ✨🔥";
-      await pushAIHistory("model", caption + (getZyroAIImageStyle() !== "auto" ? (" _(" + ZYRO_AI_IMAGE_STYLES[getZyroAIImageStyle()].label + " Style)_") : ""), imageUrl, []);
+      await pushAIHistory("model", caption, imageUrl, []);
     }catch(imgErr){
       console.warn("Image gen fail:", imgErr);
       document.getElementById(typingId)?.remove();
@@ -33484,6 +34101,82 @@ function isSafeZyroMediaUrl(url){
 }
 window.isSafeZyroMediaUrl = isSafeZyroMediaUrl;
 
+async function stampZyroWatermarkOnBlobOrUrl(srcUrl){
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) return resolve(null);
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const scale = Math.max(0.8, Math.min(2.4, w / 512));
+        const padX = Math.round(14 * scale);
+        const padY = Math.round(14 * scale);
+        const iconSize = Math.round(20 * scale);
+        const fontSize = Math.round(13 * scale);
+        const label = "Made with Zyro AI";
+        ctx.font = "700 " + fontSize + "px system-ui, -apple-system, sans-serif";
+        const textW = ctx.measureText(label).width;
+        const pillH = Math.round(30 * scale);
+        const pillW = Math.round(iconSize + textW + 22 * scale);
+        const px = w - pillW - padX;
+        const py = h - pillH - padY;
+        const r = pillH / 2;
+
+        const finishDraw = (logoImg) => {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(px + r, py);
+          ctx.arcTo(px + pillW, py, px + pillW, py + pillH, r);
+          ctx.arcTo(px + pillW, py + pillH, px, py + pillH, r);
+          ctx.arcTo(px, py + pillH, px, py, r);
+          ctx.arcTo(px, py, px + pillW, py, r);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(5, 8, 20, 0.72)";
+          ctx.fill();
+          ctx.lineWidth = Math.max(1, 1.2 * scale);
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+          ctx.stroke();
+
+          if (logoImg) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(px + 6 * scale + iconSize / 2, py + pillH / 2, iconSize / 2, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(logoImg, px + 6 * scale, py + (pillH - iconSize) / 2, iconSize, iconSize);
+            ctx.restore();
+          }
+
+          ctx.fillStyle = "rgba(248, 250, 252, 0.94)";
+          ctx.textBaseline = "middle";
+          ctx.fillText(label, px + 11 * scale + (logoImg ? iconSize : 0), py + pillH / 2 + 0.5);
+          ctx.restore();
+
+          canvas.toBlob((outBlob) => resolve(outBlob || null), "image/png");
+        };
+
+        const logo = new Image();
+        logo.crossOrigin = "anonymous";
+        logo.onload = () => finishDraw(logo);
+        logo.onerror = () => finishDraw(null);
+        logo.src = "zyro-ai-logo.png";
+      } catch (e) {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = srcUrl;
+  });
+}
+
 async function downloadZyroAIImage(btnOrUrl, fileHint){
   const url = (typeof btnOrUrl === "string") ? btnOrUrl : (btnOrUrl && btnOrUrl.getAttribute("data-dl-url"));
   const hint = fileHint || ((btnOrUrl && btnOrUrl.getAttribute) ? btnOrUrl.getAttribute("data-dl-name") : "zyro-ai-image");
@@ -33492,7 +34185,25 @@ async function downloadZyroAIImage(btnOrUrl, fileHint){
     return;
   }
   const safeName = String(hint || "zyro-ai").replace(/[^a-z0-9_-]/gi, "_").slice(0, 40) + ".png";
+  const triggerBlobDownload = (blob) => {
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = safeName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+  };
   try {
+    showToast("⏳ Saving image...");
+    // Stamp Zyro AI corner watermark into downloaded PNG
+    const wmBlob = await stampZyroWatermarkOnBlobOrUrl(url);
+    if (wmBlob) {
+      triggerBlobDownload(wmBlob);
+      showToast("⬇️ Image saved!");
+      return;
+    }
     if (url.startsWith("data:image/")) {
       const a = document.createElement("a");
       a.href = url;
@@ -33503,18 +34214,10 @@ async function downloadZyroAIImage(btnOrUrl, fileHint){
       showToast("⬇️ Image downloaded!");
       return;
     }
-    showToast("⏳ Saving image...");
     const resp = await fetch(url);
     if (!resp.ok) throw new Error("HTTP " + resp.status);
     const blob = await resp.blob();
-    const objUrl = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = objUrl;
-    a.download = safeName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+    triggerBlobDownload(blob);
     showToast("⬇️ Image saved!");
   } catch (e) {
     const a = document.createElement("a");
@@ -33580,7 +34283,7 @@ function openZyroAICreationsModal(){
     body.innerHTML = '<div class="zai-creations-grid">' + creations.map((c, idx) => {
       const waText = encodeURIComponent("Dekho ye AI image maine Zyro Play par banayi hai! 🔥\n" + (/^https?:\/\//i.test(c.url) ? c.url : "https://upcomedyhub.github.io"));
       return '<div class="zai-creation-item">' +
-        '<img class="zai-creation-thumb" src="' + escapeAttr(c.url) + '" alt="AI Creation" loading="lazy" onclick="openChatLightbox(this.src)">' +
+        '<img class="zai-creation-thumb" src="' + escapeAttr(c.url) + '" alt="AI Creation" loading="lazy" data-ai-name="zyro_art_' + idx + '" data-ai-prompt="' + escapeAttr((c.prompt || "Zyro AI Image").slice(0, 120)) + '" onclick="openChatLightbox(this.src, { aiImage: true, name: this.dataset.aiName, prompt: this.dataset.aiPrompt })">' +
         '<div class="zai-creation-meta">' +
           '<div class="zai-creation-title" title="' + escapeAttr(c.chatTitle) + '">' + escapeHtml(c.chatTitle) + '</div>' +
           '<div class="zai-creation-btns">' +

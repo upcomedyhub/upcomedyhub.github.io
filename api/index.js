@@ -4018,6 +4018,59 @@ async function handleZyroAIChatStreamRequest(req, res) {
 app.post('/api/ai/chat/stream', aiChatRateLimiter, handleZyroAIChatStreamRequest);
 
 // =====================================================
+// SMART DM QUICK-REPLY SUGGESTIONS (3 ONE-TAP HINGLISH REPLIES)
+// =====================================================
+function buildRuleBasedSmartReplies(msg) {
+  const m = String(msg || '').toLowerCase();
+  if (/(\?|kya|kaise|kab|kaha|kidhar|kyu|who|what|when|where)/.test(m)) {
+    return ['Haan bro, abhi batata hoon', 'Thodi der me confirm karta hoon', 'Tu bata kya plan hai?'];
+  }
+  if (/(hi|hello|hey|namaste|bhai|bro|yo|salam)/.test(m)) {
+    return ['Hey bro! Kaise ho? 😄', 'Sab badhiya bhai, tu bata!', 'Bolo kya scene hai? 🔥'];
+  }
+  if (/(video|reel|link|photo|pic|bhej|send)/.test(m)) {
+    return ['Abhi bhejta hoon bro! 📲', 'Mast hai, dekhta hoon 🔥', 'Check kar liya, zabardast!'];
+  }
+  if (/(thank|shukriya|dhanyawad|thx|love|mast|gajab|awesome)/.test(m)) {
+    return ['Welcome bhai! ❤️', 'Hamesha ready bro! 😎', 'Haha shukriya! 🔥'];
+  }
+  if (/(bye|good night|gn|so raha|later|milte)/.test(m)) {
+    return ['Bye bro, take care! 👋', 'Good night bhai! 🌙', 'Kal milte hain! 😄'];
+  }
+  return ['Haan bro! 👍', 'Sahi baat hai 😂', 'Thodi der me reply karta hoon'];
+}
+
+app.post('/api/ai/smart-replies', aiChatRateLimiter, async (req, res) => {
+  const incomingMsg = cleanText(req.body?.message || '', 500);
+  if (!incomingMsg) {
+    return res.json({ success: true, replies: ['Hey bro! 😄', 'Kaise ho?', 'Bolo kya scene hai?'], source: 'default' });
+  }
+  const groqKey = getCleanGroqApiKey();
+  if (groqKey) {
+    try {
+      const out = await callGroqChatCompletion({
+        systemPrompt: 'Generate EXACTLY 3 super short (2-6 words each), friendly Hinglish chat quick-reply options for the incoming DM message. Return ONLY a JSON array of 3 strings. No numbering, no explanation.',
+        userPrompt: `Incoming DM: "${incomingMsg}"`,
+        temperature: 0.7,
+        maxTokens: 120,
+        timeoutMs: 3500
+      });
+      const jsonMatch = String(out || '').match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        const arr = JSON.parse(jsonMatch[0]);
+        if (Array.isArray(arr) && arr.length >= 2) {
+          const clean = arr.map(x => cleanText(String(x || ''), 48)).filter(Boolean).slice(0, 3);
+          if (clean.length >= 2) {
+            return res.json({ success: true, replies: clean, source: 'groq' });
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  return res.json({ success: true, replies: buildRuleBasedSmartReplies(incomingMsg), source: 'smart-local' });
+});
+
+// =====================================================
 // AI VOICE-TO-TEXT TRANSCRIPTION (GROQ WHISPER-LARGE-V3-TURBO + GEMINI AUDIO)
 // =====================================================
 

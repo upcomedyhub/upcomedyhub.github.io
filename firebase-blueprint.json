@@ -65,20 +65,20 @@
       "description": "User notification document.",
       "type": "object",
       "properties": {
-        "toUid": { "type": "string", "maxLength": 128 },
-        "fromUid": { "type": "string", "maxLength": 128 },
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
         "type": { "type": "string", "maxLength": 40 },
         "title": { "type": "string", "maxLength": 140 },
-        "body": { "type": "string", "maxLength": 500 },
+        "text": { "type": "string", "maxLength": 500 },
         "read": { "type": "boolean" }
       }
     },
     "Conversation": {
       "title": "Conversation",
-      "description": "Direct messaging conversation between participants.",
+      "description": "Direct messaging conversation between members.",
       "type": "object",
       "properties": {
-        "participants": { "type": "array" },
+        "members": { "type": "array" },
         "lastMessage": { "type": "string", "maxLength": 500 }
       }
     },
@@ -106,11 +106,13 @@
     "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Public creator profiles." },
     "/usernames/{username}": { "schema": { "$ref": "#/entities/UsernameReservation" }, "description": "Unique username locks." },
     "/user_posts/{postId}": { "schema": { "$ref": "#/entities/Post" }, "description": "User posts feed." },
+    "/user_posts/{postId}/comments/{commentId}": { "schema": { "$ref": "#/entities/Comment" }, "description": "Comments on a user post." },
     "/reels/{reelId}": { "schema": { "$ref": "#/entities/Post" }, "description": "Short comedy reels." },
     "/manualVideos/{videoId}": { "schema": { "$ref": "#/entities/Post" }, "description": "Admin curated videos." },
     "/comments/{commentId}": { "schema": { "$ref": "#/entities/Comment" }, "description": "Comments on videos/posts." },
     "/notifications/{notifId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notifications." },
     "/conversations/{conversationId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "DM conversations." },
+    "/conversations/{conversationId}/messages/{msgId}/reactions/{userId}": { "schema": { "type": "object" }, "description": "Per-user message reactions." },
     "/reports/{reportId}": { "schema": { "$ref": "#/entities/Report" }, "description": "Safety reports (admin read)." }
   }
 }

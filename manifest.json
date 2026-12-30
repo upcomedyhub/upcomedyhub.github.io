@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "Zyro Play",
   "short_name": "Zyro Play",
-  "description": "Desi Comedy, Funny Videos aur Entertainment — Zyro Play 😂🔥",
+  "description": "Desi Comedy, Funny Reels, Smart DM aur Zyro AI — ek hi super app! 😂🔥",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#050509",
   "theme_color": "#08080d",
@@ -15,6 +17,12 @@
     "video"
   ],
   "icons": [
+    {
+      "src": "/zyro-z-logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/zyro-z-logo.png",
       "sizes": "512x512",

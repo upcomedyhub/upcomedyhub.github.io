@@ -3685,6 +3685,18 @@ app.get('/api/ai/knowledge', (req, res) => {
   });
 });
 
+const ZYRO_PERSONA_PROMPTS = {
+  dost: '',
+  teacher: '[ACTIVE AI MODE: STUDY TEACHER]\nAct like a patient, encouraging Indian teacher. Explain step-by-step in simple Hinglish/Hindi with clear bullet points, real-life examples, and a quick recap question at the end.',
+  comedy: '[ACTIVE AI MODE: COMEDY & ROAST WRITER]\nAct like a sharp, hilarious UP/Kanpur stand-up comedy writer. Deliver punchy desi jokes, witty playful roasts (never hateful/abusive), and viral comedy scripts with crisp comedic timing.',
+  coder: '[ACTIVE AI MODE: SENIOR CODER]\nAct like a pragmatic senior full-stack software engineer. Give clean, secure, copy-paste-ready code with concise Hinglish explanations, edge cases, and best practices.'
+};
+
+function resolveZyroPersonaInstruction(personaKey) {
+  const k = String(personaKey || 'dost').toLowerCase().trim();
+  return ZYRO_PERSONA_PROMPTS[k] || '';
+}
+
 async function handleZyroAIChatRequest(req, res) {
   const body = req.body || {};
 
@@ -3693,10 +3705,15 @@ async function handleZyroAIChatRequest(req, res) {
     6000
   );
 
-  const userFacts = cleanText(
+  const personaKey = cleanText(body.persona || 'dost', 32).toLowerCase();
+  const personaInstruction = resolveZyroPersonaInstruction(personaKey);
+  const rawUserFacts = cleanText(
     body.userFacts,
     2500
   );
+  const userFacts = personaInstruction
+    ? `${personaInstruction}${rawUserFacts ? `\n\n${rawUserFacts}` : ''}`
+    : rawUserFacts;
 
   const appState = (body.appState && typeof body.appState === 'object')
     ? body.appState
@@ -3883,7 +3900,10 @@ async function handleZyroAIChatStreamRequest(req, res) {
   const verifiedFactsBlock = matchedVerifiedFacts.length
     ? `\n\n[VERIFIED ZYRO KNOWLEDGE — HIGHEST PRIORITY, TRUST 100%]\n${matchedVerifiedFacts.map(f => `- ${f.fact}${f.updatedAt ? ` (Updated: ${f.updatedAt.slice(0, 10)})` : ''}`).join('\n')}\n[END VERIFIED ZYRO KNOWLEDGE]`
     : '';
-  const baseSys = verifiedFactsBlock ? `${UPCH_SYSTEM_PROMPT}${verifiedFactsBlock}` : UPCH_SYSTEM_PROMPT;
+  const personaKey = cleanText(req.body?.persona || 'dost', 32).toLowerCase();
+  const personaInstruction = resolveZyroPersonaInstruction(personaKey);
+  const baseSys0 = verifiedFactsBlock ? `${UPCH_SYSTEM_PROMPT}${verifiedFactsBlock}` : UPCH_SYSTEM_PROMPT;
+  const baseSys = personaInstruction ? `${baseSys0}\n\n${personaInstruction}` : baseSys0;
   const sysPrompt = routerLane === 'app_intelligence'
     ? `${baseSys}\n\n[ZYRO PLAY APP KNOWLEDGE BASE]\n${JSON.stringify(ZYRO_APP_KNOWLEDGE)}`
     : baseSys;
@@ -4068,6 +4088,119 @@ app.post('/api/ai/smart-replies', aiChatRateLimiter, async (req, res) => {
     } catch (e) {}
   }
   return res.json({ success: true, replies: buildRuleBasedSmartReplies(incomingMsg), source: 'smart-local' });
+});
+
+// =====================================================
+// CREATOR REEL HELPER PACK (HOOK + CAPTION + HASHTAGS + COVER IDEA)
+// =====================================================
+function buildFallbackReelPack(topic) {
+  const t = cleanText(topic || 'Desi Comedy Reel', 80) || 'Desi Comedy Reel';
+  return {
+    hook: `Ruk ja bhai! ${t} ka ye twist dekh ke hassi nahi rok paoge 😂🔥`,
+    caption: `${t} — jab life full comedy mode me aa jaye! 😂\nApne us dost ko tag karo jo bilkul aisa hi hai 👇`,
+    hashtags: '#ZyroPlay #UPComedyHub #DesiComedy #FunnyReels #Relatable #ViralIndia #ComedyReels',
+    coverIdea: `Bold yellow/white text "${t.slice(0, 26)}" upar shocking/funny reaction face closeup`
+  };
+}
+
+app.post('/api/ai/reel-pack', aiChatRateLimiter, async (req, res) => {
+  const topic = cleanText(req.body?.topic || '', 260);
+  if (!topic) {
+    return res.status(400).json({ success: false, error: 'Topic likhna zaroori hai.' });
+  }
+  const tone = cleanText(req.body?.tone || 'comedy', 32).toLowerCase();
+  const groqKey = getCleanGroqApiKey();
+  if (groqKey) {
+    try {
+      const out = await callGroqChatCompletion({
+        systemPrompt: `You are a viral Indian short-video/reel strategist for Zyro Play. Given a reel topic and tone (${tone}), return ONLY a JSON object with exact keys: "hook" (1 catchy Hinglish opening line under 120 chars), "caption" (2 short engaging Hinglish lines with CTA), "hashtags" (6-8 relevant hashtags separated by spaces), "coverIdea" (short thumbnail/cover visual idea in Hinglish). No markdown code fences, no extra text.`,
+        userPrompt: `Reel topic: "${topic}"`,
+        temperature: 0.78,
+        maxTokens: 320,
+        timeoutMs: 6500
+      });
+      const jsonMatch = String(out || '').match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed && parsed.hook && parsed.caption) {
+          return res.json({
+            success: true,
+            source: 'groq',
+            pack: {
+              hook: cleanText(String(parsed.hook), 180),
+              caption: cleanText(String(parsed.caption), 500),
+              hashtags: cleanText(String(parsed.hashtags || '#ZyroPlay #DesiComedy #Viral'), 240),
+              coverIdea: cleanText(String(parsed.coverIdea || ''), 240)
+            }
+          });
+        }
+      }
+    } catch (e) {}
+  }
+  return res.json({ success: true, source: 'smart-local', pack: buildFallbackReelPack(topic) });
+});
+
+// =====================================================
+// FCM WEB PUSH PUBLIC CONFIG (NO SECRETS EXPOSED)
+// =====================================================
+app.get('/api/push/config', (req, res) => {
+  const vapidKey = String(process.env.FCM_VAPID_KEY || '').trim();
+  return res.json({
+    success: true,
+    configured: Boolean(vapidKey),
+    vapidKey: vapidKey || null
+  });
+});
+
+// =====================================================
+// DEDICATED WEBRTC TURN / ICE SERVERS (ENV-BACKED FOR 4G/5G RELIABILITY)
+// =====================================================
+let _turnIceCache = { ts: 0, servers: null, source: 'public-fallback' };
+const DEFAULT_PUBLIC_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+];
+
+app.get('/api/rtc/ice-servers', async (req, res) => {
+  const now = Date.now();
+  if (_turnIceCache.servers && (now - _turnIceCache.ts) < 5 * 60 * 1000) {
+    return res.json({ success: true, source: _turnIceCache.source, iceServers: _turnIceCache.servers });
+  }
+
+  const customTurnUrl = String(process.env.TURN_URL || '').trim();
+  const customTurnUser = String(process.env.TURN_USERNAME || '').trim();
+  const customTurnCred = String(process.env.TURN_CREDENTIAL || '').trim();
+  if (customTurnUrl && customTurnUser && customTurnCred) {
+    const servers = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      { urls: customTurnUrl, username: customTurnUser, credential: customTurnCred }
+    ];
+    _turnIceCache = { ts: now, servers, source: 'dedicated-turn' };
+    return res.json({ success: true, source: 'dedicated-turn', iceServers: servers });
+  }
+
+  const meteredKey = String(process.env.METERED_API_KEY || '').trim();
+  if (meteredKey) {
+    try {
+      const resp = await fetch(`https://zyroplay.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)}`, {
+        signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined
+      });
+      if (resp && resp.ok) {
+        const list = await resp.json();
+        if (Array.isArray(list) && list.length) {
+          _turnIceCache = { ts: now, servers: list, source: 'metered-dedicated' };
+          return res.json({ success: true, source: 'metered-dedicated', iceServers: list });
+        }
+      }
+    } catch (e) {}
+  }
+
+  return res.json({ success: true, source: 'public-fallback', iceServers: DEFAULT_PUBLIC_ICE_SERVERS });
 });
 
 // =====================================================

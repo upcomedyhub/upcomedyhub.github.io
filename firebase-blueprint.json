@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account document with preferences, AI history, wallet counters, and referral metadata.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "maxLength": 80 },
+        "username": { "type": "string", "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\.]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 600 },
+        "bio": { "type": "string", "maxLength": 300 },
+        "zyroCoins": { "type": "number" },
+        "zyroStreak": { "type": "object" },
+        "zyroReferralClaimed": { "type": "boolean" },
+        "zyroReferredBy": { "type": "string", "maxLength": 24 },
+        "zyroMyReferralCode": { "type": "string", "maxLength": 24 }
+      }
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly viewable creator profile (no private email/PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "username": { "type": "string", "maxLength": 40 },
+        "photoURL": { "type": "string", "maxLength": 600 },
+        "bio": { "type": "string", "maxLength": 300 },
+        "verified": { "type": "boolean" }
+      }
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Unique lowercase username -> UID reservation.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["uid"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Community post or reel uploaded by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "caption": { "type": "string", "maxLength": 2000 },
+        "mediaUrl": { "type": "string", "maxLength": 1000 },
+        "type": { "type": "string", "maxLength": 40 }
+      }
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Public comment on a video or post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "text": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["text"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification document.",
+      "type": "object",
+      "properties": {
+        "toUid": { "type": "string", "maxLength": 128 },
+        "fromUid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 500 },
+        "read": { "type": "boolean" }
+      }
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct messaging conversation between participants.",
+      "type": "object",
+      "properties": {
+        "participants": { "type": "array" },
+        "lastMessage": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User-submitted moderation report (admin-readable only).",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "AiMemory": {
+      "title": "AiMemory",
+      "description": "Private Zyro AI user memory facts.",
+      "type": "object",
+      "properties": {
+        "facts": { "type": "array" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "Private user data (owner/admin only)." },
+    "/aiMemory/{userId}": { "schema": { "$ref": "#/entities/AiMemory" }, "description": "Private Zyro AI memory (owner only)." },
+    "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Public creator profiles." },
+    "/usernames/{username}": { "schema": { "$ref": "#/entities/UsernameReservation" }, "description": "Unique username locks." },
+    "/user_posts/{postId}": { "schema": { "$ref": "#/entities/Post" }, "description": "User posts feed." },
+    "/reels/{reelId}": { "schema": { "$ref": "#/entities/Post" }, "description": "Short comedy reels." },
+    "/manualVideos/{videoId}": { "schema": { "$ref": "#/entities/Post" }, "description": "Admin curated videos." },
+    "/comments/{commentId}": { "schema": { "$ref": "#/entities/Comment" }, "description": "Comments on videos/posts." },
+    "/notifications/{notifId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notifications." },
+    "/conversations/{conversationId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "DM conversations." },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/Report" }, "description": "Safety reports (admin read)." }
+  }
+}

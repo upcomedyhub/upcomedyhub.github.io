@@ -1118,6 +1118,84 @@ body.on-zyroai main.container{
   background:rgba(239,68,68,0.18);
   color:#f87171;
 }
+.zai-chat-actions{
+  display:flex;
+  align-items:center;
+  gap:2px;
+  flex-shrink:0;
+}
+.zai-chat-mini-btn{
+  width:22px;
+  height:22px;
+  border-radius:6px;
+  border:none;
+  background:transparent;
+  color:#94a3b8;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  font-size:11.5px;
+  opacity:0.72;
+  transition:opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.zai-chat-mini-btn:hover{
+  opacity:1;
+  background:rgba(56,189,248,0.18);
+  color:#38bdf8;
+}
+.zai-chat-mini-btn.pinned{
+  opacity:1;
+  color:#fbbf24;
+}
+.zai-chat-item.pinned{
+  border-color:rgba(56,189,248,0.34);
+  background:rgba(56,189,248,0.08);
+}
+.zai-chat-search-wrap{
+  padding:0 12px 8px;
+}
+.zai-chat-search-input{
+  width:100%;
+  box-sizing:border-box;
+  background:rgba(15,23,42,0.78);
+  border:1px solid rgba(148,163,184,0.22);
+  color:#f8fafc;
+  font-size:12px;
+  padding:7px 10px;
+  border-radius:10px;
+  outline:none;
+  transition:border-color .15s ease;
+}
+.zai-chat-search-input:focus{
+  border-color:#38bdf8;
+}
+#zyroOfflineBanner{
+  position:fixed;
+  top:10px;
+  left:50%;
+  transform:translate(-50%, -120%);
+  z-index:100900;
+  padding:8px 16px;
+  border-radius:999px;
+  background:rgba(245,158,11,0.95);
+  color:#0f172a;
+  font-size:12.5px;
+  font-weight:800;
+  box-shadow:0 8px 24px rgba(0,0,0,0.45);
+  pointer-events:none;
+  opacity:0;
+  transition:transform .24s ease, opacity .24s ease, background .24s ease;
+  white-space:nowrap;
+}
+#zyroOfflineBanner.show{
+  transform:translate(-50%, 0);
+  opacity:1;
+}
+#zyroOfflineBanner.online{
+  background:rgba(16,185,129,0.95);
+  color:#052e16;
+}
 .zai-sidebar-footer{
   padding:12px 14px;
   border-top:1px solid rgba(255,255,255,0.08);
@@ -6518,6 +6596,7 @@ body.dark .zyro-poll-footer {
 <link rel="stylesheet" href="zyro-editor.css?v=3.0.0">
 </head>
 <body class="on-home">
+<div id="zyroOfflineBanner" role="status" aria-live="polite">📡 Offline mode — internet check karein</div>
    <div class="menu-backdrop" id="menuBackdrop"></div>
 
 <div id="pageLoader" class="zyro-launch" aria-label="Loading Zyro Play">
@@ -7467,6 +7546,10 @@ body.dark .zyro-poll-footer {
         <span>🎨 My AI Creations</span>
         <span class="zai-creations-badge" id="zyroAiCreationsCountBadge">0</span>
       </button>
+
+      <div class="zai-chat-search-wrap">
+        <input type="search" id="zyroAiChatSearch" class="zai-chat-search-input" placeholder="🔍 Chats search karein..." oninput="renderZyroAISidebar()" autocomplete="off">
+      </div>
 
       <div class="zai-sidebar-section-label">
         <span>Purani Chats</span>
@@ -8539,6 +8622,7 @@ body.dark .zyro-poll-footer {
           <button type="button" id="zyroRefApplyBtn" onclick="applyZyroReferralCode()" style="background:linear-gradient(135deg,#06b6d4,#8b5cf6);border:none;color:#fff;padding:8px 12px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">Apply</button>
         </div>
         <div id="zyroRefStatusText" style="font-size:11px;color:#cbd5e1;margin-top:7px;line-height:1.35">Friend ko invite link bhejo — dono ko +200 Coins milenge! 🎉</div>
+        <button type="button" id="zyroRefClaimInviterBtn" onclick="claimInviterReferralRewards()" style="display:none;margin-top:8px;width:100%;background:linear-gradient(135deg,#f59e0b,#ea580c);border:none;color:#fff;padding:9px 12px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer">🎁 Claim Inviter Rewards</button>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:10px">
@@ -23843,15 +23927,17 @@ function renderZyroAISidebar(){
   const listEl = document.getElementById("zyroAiChatList");
   const countBadge = document.getElementById("zyroAiChatsCountBadge");
   const activeTitleEl = document.getElementById("zyroAiActiveTitle");
+  const searchInput = document.getElementById("zyroAiChatSearch");
+  const query = (searchInput && searchInput.value ? searchInput.value : "").trim().toLowerCase();
   updateZyroMemoryBadgeUI();
 
-  const chats = loadZyroChatsList();
-  if (countBadge) countBadge.textContent = String(chats.length);
+  const allChats = loadZyroChatsList();
+  if (countBadge) countBadge.textContent = String(allChats.length);
   if (typeof updateZyroCreationsCountBadge === "function") updateZyroCreationsCountBadge();
 
   if (activeTitleEl) {
     if (currentZyroChatId) {
-      const found = chats.find(c => c.chat_id === currentZyroChatId);
+      const found = allChats.find(c => c.chat_id === currentZyroChatId);
       activeTitleEl.textContent = found ? ("• " + found.title) : "";
     } else {
       activeTitleEl.textContent = "";
@@ -23860,27 +23946,87 @@ function renderZyroAISidebar(){
 
   if (!listEl) return;
 
-  if (!chats.length) {
+  if (!allChats.length) {
     listEl.innerHTML = '<div class="zai-chat-empty">Koi purani chat nahi hai.<br>Nayi baatcheet shuru karein! 💬</div>';
     return;
   }
 
-  listEl.innerHTML = chats.map(c => {
+  // Filter by title or message content when searching, then keep pinned chats on top
+  const filtered = query ? allChats.filter(c => {
+    if (String(c.title || "").toLowerCase().includes(query)) return true;
+    try {
+      const msgs = loadZyroChatMessages(c.chat_id);
+      return msgs.some(m => String(m?.text || "").toLowerCase().includes(query));
+    } catch (e) {
+      return false;
+    }
+  }) : allChats.slice();
+
+  filtered.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="zai-chat-empty">"' + escapeHtml(query) + '" ke liye koi chat nahi mili.</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(c => {
     const isActive = c.chat_id === currentZyroChatId;
+    const isPinned = Boolean(c.pinned);
     return (
-      '<div class="zai-chat-item' + (isActive ? ' active' : '') + '" onclick="selectZyroAIChat(\'' + escapeAttr(c.chat_id) + '\')">' +
+      '<div class="zai-chat-item' + (isActive ? ' active' : '') + (isPinned ? ' pinned' : '') + '" onclick="selectZyroAIChat(\'' + escapeAttr(c.chat_id) + '\')">' +
         '<div class="zai-chat-item-left">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' +
+          (isPinned ? '<span style="font-size:12px;flex-shrink:0" title="Pinned">📌</span>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>') +
           '<span class="zai-chat-item-title">' + escapeHtml(c.title || "Nayi Baatcheet 💬") + '</span>' +
         '</div>' +
-        '<button type="button" class="zai-chat-del-btn" onclick="event.stopPropagation();deleteZyroAIChat(\'' + escapeAttr(c.chat_id) + '\')" title="Delete Chat" aria-label="Delete Chat">' +
-          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>' +
-        '</button>' +
+        '<div class="zai-chat-actions">' +
+          '<button type="button" class="zai-chat-mini-btn' + (isPinned ? ' pinned' : '') + '" onclick="event.stopPropagation();togglePinZyroAIChat(\'' + escapeAttr(c.chat_id) + '\')" title="' + (isPinned ? 'Unpin' : 'Pin Chat') + '" aria-label="Pin Chat">📌</button>' +
+          '<button type="button" class="zai-chat-mini-btn" onclick="event.stopPropagation();renameZyroAIChat(\'' + escapeAttr(c.chat_id) + '\')" title="Rename Chat" aria-label="Rename Chat">✏️</button>' +
+          '<button type="button" class="zai-chat-del-btn" onclick="event.stopPropagation();deleteZyroAIChat(\'' + escapeAttr(c.chat_id) + '\')" title="Delete Chat" aria-label="Delete Chat">' +
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>' +
+          '</button>' +
+        '</div>' +
       '</div>'
     );
   }).join("");
 }
 window.renderZyroAISidebar = renderZyroAISidebar;
+
+function togglePinZyroAIChat(chatId){
+  if (!chatId) return;
+  const chats = loadZyroChatsList();
+  const target = chats.find(c => c.chat_id === chatId);
+  if (!target) return;
+  target.pinned = !target.pinned;
+  saveZyroChatsList(chats);
+  renderZyroAISidebar();
+  showToast(target.pinned ? "📌 Chat pinned!" : "Chat unpinned");
+}
+window.togglePinZyroAIChat = togglePinZyroAIChat;
+
+async function renameZyroAIChat(chatId){
+  if (!chatId) return;
+  const chats = loadZyroChatsList();
+  const target = chats.find(c => c.chat_id === chatId);
+  if (!target) return;
+  const nextTitle = await (typeof window.zyroPromptDialog === "function"
+    ? window.zyroPromptDialog({
+        title: "✏️ Rename Chat",
+        message: "Is chat ka naya naam likhein:",
+        defaultValue: target.title || "",
+        placeholder: "e.g. Comedy Script Ideas",
+        confirmText: "Save",
+        cancelText: "Cancel"
+      })
+    : Promise.resolve(null));
+  if (nextTitle === null) return;
+  const cleanTitle = String(nextTitle).trim().slice(0, 60);
+  if (!cleanTitle) return;
+  target.title = cleanTitle;
+  saveZyroChatsList(chats);
+  renderZyroAISidebar();
+  showToast("✅ Chat renamed!");
+}
+window.renameZyroAIChat = renameZyroAIChat;
 
 // Start a fresh blank chat screen (Default State: currentZyroChatId = null)
 function startNewZyroAIChat(silent){
@@ -33124,6 +33270,69 @@ function shareZyroReferralWhatsApp(){
 }
 window.shareZyroReferralWhatsApp = shareZyroReferralWhatsApp;
 
+async function getZyroAuthBearerHeader(){
+  try {
+    if (typeof currentUser !== "undefined" && currentUser && typeof currentUser.getIdToken === "function") {
+      const tok = await currentUser.getIdToken();
+      if (tok) return { "Authorization": "Bearer " + tok };
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function registerMyZyroReferralCode(){
+  const authH = await getZyroAuthBearerHeader();
+  if (!authH) return null;
+  const ep = typeof getApiUrl === "function" ? getApiUrl("/api/referral/register") : "/api/referral/register";
+  try {
+    const r = await fetch(ep, { method: "POST", headers: { "Content-Type": "application/json", ...authH } });
+    if (!r.ok) return null;
+    const data = await r.json().catch(() => null);
+    if (data && data.success) updateInviterRewardBtnUI(Number(data.pendingCoins) || 0, Number(data.pendingCount) || 0);
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+window.registerMyZyroReferralCode = registerMyZyroReferralCode;
+
+function updateInviterRewardBtnUI(pendingCoins, pendingCount){
+  const btn = document.getElementById("zyroRefClaimInviterBtn");
+  if (!btn) return;
+  if (pendingCoins > 0 && pendingCount > 0) {
+    btn.style.display = "block";
+    btn.textContent = "🎁 Claim +" + pendingCoins + " Coins (" + pendingCount + " friend" + (pendingCount > 1 ? "s" : "") + " joined!)";
+  } else {
+    btn.style.display = "none";
+  }
+}
+
+async function claimInviterReferralRewards(){
+  const authH = await getZyroAuthBearerHeader();
+  if (!authH) {
+    showToast("🔑 Pehle login karein inviter reward claim karne ke liye!");
+    return;
+  }
+  const ep = typeof getApiUrl === "function" ? getApiUrl("/api/referral/claim-rewards") : "/api/referral/claim-rewards";
+  try {
+    const r = await fetch(ep, { method: "POST", headers: { "Content-Type": "application/json", ...authH } });
+    const data = await r.json().catch(() => ({}));
+    if (r.ok && data.success && Number(data.rewardCoins) > 0) {
+      saveZyroCoins(getZyroCoins() + Number(data.rewardCoins));
+      updateInviterRewardBtnUI(0, 0);
+      syncCoinsUI();
+      if (typeof ZyroAudioEngine !== "undefined" && ZyroAudioEngine.playBonus) ZyroAudioEngine.playBonus();
+      showToast("🎉 +" + data.rewardCoins + " Inviter Coins Wallet me add ho gaye!");
+    } else {
+      showToast("Abhi koi unclaimed referral reward nahi hai.");
+      updateInviterRewardBtnUI(0, 0);
+    }
+  } catch (e) {
+    showToast("⚠️ Server busy — thodi der baad try karein.");
+  }
+}
+window.claimInviterReferralRewards = claimInviterReferralRewards;
+
 async function applyZyroReferralCode(explicitCode){
   if (isZyroReferralClaimed()) {
     showToast("✅ Referral bonus pehle hi claim ho chuka hai!");
@@ -33140,8 +33349,40 @@ async function applyZyroReferralCode(explicitCode){
     return;
   }
 
-  // Check Firestore if logged in so same account cannot claim twice across devices
-  if (typeof currentUser !== "undefined" && currentUser && currentUser.uid && typeof db !== "undefined" && db) {
+  let serverVerified = false;
+  let inviterCredited = false;
+  const authH = await getZyroAuthBearerHeader();
+  if (authH) {
+    const ep = typeof getApiUrl === "function" ? getApiUrl("/api/referral/claim") : "/api/referral/claim";
+    try {
+      const sRes = await fetch(ep, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authH },
+        body: JSON.stringify({ code: raw })
+      });
+      if (sRes.status === 409) {
+        try { localStorage.setItem(ZYRO_REF_CLAIMED_KEY, "1"); } catch (e) {}
+        syncReferralUI();
+        showToast("✅ Is account par referral pehle hi claim ho chuka hai!");
+        return;
+      }
+      if (sRes.status === 400) {
+        const errData = await sRes.json().catch(() => ({}));
+        showToast("⚠️ " + (errData.error || "Invalid referral code"));
+        return;
+      }
+      if (sRes.ok) {
+        const sData = await sRes.json().catch(() => ({}));
+        if (sData && sData.success) {
+          serverVerified = true;
+          inviterCredited = Boolean(sData.inviterCredited);
+        }
+      }
+    } catch (e) {}
+  }
+
+  // Fallback duplicate check in Firestore when offline or unauthenticated
+  if (!serverVerified && typeof currentUser !== "undefined" && currentUser && currentUser.uid && typeof db !== "undefined" && db) {
     try {
       const snap = await db.collection("users").doc(currentUser.uid).get();
       if (snap.exists && snap.data()?.zyroReferralClaimed) {
@@ -33174,9 +33415,38 @@ async function applyZyroReferralCode(explicitCode){
 
   syncCoinsUI();
   if (typeof ZyroAudioEngine !== "undefined" && ZyroAudioEngine.playBonus) ZyroAudioEngine.playBonus();
-  showToast("🎉 Referral applied! +" + ZYRO_REF_REWARD + " Coins Wallet me add ho gaye 🪙");
+  showToast(
+    inviterCredited
+      ? ("🎉 Dono ko +" + ZYRO_REF_REWARD + " Coins mile! Referral verified 🪙")
+      : ("🎉 Referral applied! +" + ZYRO_REF_REWARD + " Coins Wallet me add ho gaye 🪙")
+  );
 }
 window.applyZyroReferralCode = applyZyroReferralCode;
+
+// Global Offline / Online Connectivity Banner
+(function initZyroConnectivityBanner(){
+  const banner = document.getElementById("zyroOfflineBanner");
+  if (!banner) return;
+  let hideTimer = null;
+  function updateNetStatus(isInitial){
+    if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    if (!navigator.onLine) {
+      banner.classList.remove("online");
+      banner.textContent = "📡 Offline mode — internet check karein";
+      banner.classList.add("show");
+    } else if (!isInitial) {
+      banner.classList.add("online");
+      banner.textContent = "✅ Wapas online aa gaye!";
+      banner.classList.add("show");
+      hideTimer = setTimeout(() => banner.classList.remove("show"), 2600);
+    } else {
+      banner.classList.remove("show");
+    }
+  }
+  window.addEventListener("offline", () => updateNetStatus(false));
+  window.addEventListener("online", () => updateNetStatus(false));
+  updateNetStatus(true);
+})();
 
 async function claimDailyCoinBonus(){
   const info = getNextStreakRewardInfo();
@@ -33467,6 +33737,7 @@ function openCoinWallet(){
   const modal = document.getElementById("zyroCoinWalletModal");
   if(modal) modal.classList.add("show");
   ZyroAudioEngine.playTap();
+  if (typeof registerMyZyroReferralCode === "function") registerMyZyroReferralCode();
 }
 window.openCoinWallet = openCoinWallet;
 

@@ -802,10 +802,53 @@ function sanitizeBrainPayload(parsed) {
       }
     }
   }
+  const safeRefCodeOwners = Object.create(null);
+  const safeRefClaimedUsers = Object.create(null);
+  const safeRefPendingRewards = Object.create(null);
+  const safeRefTotalReferred = Object.create(null);
+  if (parsed && parsed.referrals && typeof parsed.referrals === 'object') {
+    const r = parsed.referrals;
+    if (r.codeOwners && typeof r.codeOwners === 'object') {
+      for (const [code, uid] of Object.entries(r.codeOwners)) {
+        if (isSafeBrainKey(code) && /^ZYRO-[A-Z0-9]{4,12}$/.test(code) && typeof uid === 'string' && uid.length >= 4 && uid.length <= 128) {
+          safeRefCodeOwners[code] = uid;
+        }
+      }
+    }
+    if (r.claimedUsers && typeof r.claimedUsers === 'object') {
+      for (const [uid, meta] of Object.entries(r.claimedUsers)) {
+        if (isSafeBrainKey(uid) && meta && typeof meta === 'object' && typeof meta.byCode === 'string') {
+          safeRefClaimedUsers[uid] = {
+            byCode: cleanText(meta.byCode, 20),
+            inviterUid: typeof meta.inviterUid === 'string' ? cleanText(meta.inviterUid, 128) : '',
+            claimedAt: cleanText(meta.claimedAt || '', 40)
+          };
+        }
+      }
+    }
+    if (r.pendingRewards && typeof r.pendingRewards === 'object') {
+      for (const [uid, count] of Object.entries(r.pendingRewards)) {
+        const n = Math.max(0, Math.min(500, Math.floor(Number(count) || 0)));
+        if (isSafeBrainKey(uid) && n > 0) safeRefPendingRewards[uid] = n;
+      }
+    }
+    if (r.totalReferred && typeof r.totalReferred === 'object') {
+      for (const [uid, count] of Object.entries(r.totalReferred)) {
+        const n = Math.max(0, Math.min(5000, Math.floor(Number(count) || 0)));
+        if (isSafeBrainKey(uid) && n > 0) safeRefTotalReferred[uid] = n;
+      }
+    }
+  }
   return {
     verifiedFacts: Array.isArray(parsed?.verifiedFacts) ? parsed.verifiedFacts.slice(-120) : [],
     factCache: safeCache,
-    feedbackLog: Array.isArray(parsed?.feedbackLog) ? parsed.feedbackLog.slice(-120) : []
+    feedbackLog: Array.isArray(parsed?.feedbackLog) ? parsed.feedbackLog.slice(-120) : [],
+    referrals: {
+      codeOwners: safeRefCodeOwners,
+      claimedUsers: safeRefClaimedUsers,
+      pendingRewards: safeRefPendingRewards,
+      totalReferred: safeRefTotalReferred
+    }
   };
 }
 
@@ -819,6 +862,14 @@ function pruneZyroBrainStore() {
       .sort((a, b) => (cacheObj[a]?.verifiedAt || 0) - (cacheObj[b]?.verifiedAt || 0))
       .slice(0, cacheKeys.length - 80)
       .forEach(k => delete cacheObj[k]);
+  }
+  if (!zyroBrainStore.referrals || typeof zyroBrainStore.referrals !== 'object') {
+    zyroBrainStore.referrals = {
+      codeOwners: Object.create(null),
+      claimedUsers: Object.create(null),
+      pendingRewards: Object.create(null),
+      totalReferred: Object.create(null)
+    };
   }
 }
 
@@ -1209,6 +1260,13 @@ const chatMemorySyncRateLimiter = createIpRateLimiter({
 const videoUploadRateLimiter = createIpRateLimiter({
   name: 'video_upload',
   windows: [{ label: '1m', limit: 6, windowMs: 60 * 1000 }]
+});
+const referralRateLimiter = createIpRateLimiter({
+  name: 'referral',
+  windows: [
+    { label: '1m', limit: 20, windowMs: 60 * 1000 },
+    { label: '1d', limit: 80, windowMs: 24 * 60 * 60 * 1000 }
+  ]
 });
 
 function normalizeCacheKey(q) {
@@ -4154,7 +4212,7 @@ async function handleMultiAgentImageRequest(req, res) {
   if (geminiKey) {
     try {
       const bundle = await createGeminiClientBundle(geminiKey);
-      const geminiImgModels = ['gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image'];
+      const geminiImgModels = ['gemini-3.1-flash-lite-image', 'gemini-nano-banana-3'];
       for (const client of bundle.clients) {
         for (const imgModel of geminiImgModels) {
           try {
@@ -4804,6 +4862,185 @@ app.delete('/api/ai/facts/:id', aiFactsWriteRateLimiter, requireAdminKeyIfConfig
   return res.json({
     success: true,
     removed: before - zyroBrainStore.verifiedFacts.length,
+    brainStoreBackend: getBrainStoreBackend()
+  });
+});
+
+// =====================================================
+// SERVER-SIDE REFERRAL LEDGER (+200 COINS BOTH SIDES)
+// Verifies real Firebase Auth ID tokens against Google's public X.509 certs (no IAM needed!)
+// =====================================================
+const ZYRO_REFERRAL_REWARD_COINS = 200;
+const FIREBASE_PUBLIC_PROJECT_ID = String(process.env.FIREBASE_PROJECT_ID || 'upcomedyhub-f9634').trim();
+let firebaseCertsCache = { certs: null, expiresAt: 0 };
+
+function deriveZyroReferralCodeFromUid(uid) {
+  const s = String(uid || '');
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const token = (h >>> 0).toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
+  return 'ZYRO-' + token;
+}
+
+async function getFirebaseSecureTokenCerts() {
+  const now = Date.now();
+  if (firebaseCertsCache.certs && now < firebaseCertsCache.expiresAt) {
+    return firebaseCertsCache.certs;
+  }
+  const res = await fetchWithTimeout(
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
+    {},
+    5000
+  );
+  if (!res || !res.ok) throw new Error('Unable to fetch Firebase public certificates');
+  const certs = await res.json();
+  const cc = String(res.headers.get('cache-control') || '');
+  const maxAgeMatch = cc.match(/max-age=(\d+)/i);
+  const ttlMs = maxAgeMatch ? Math.max(60, Math.min(21600, parseInt(maxAgeMatch[1], 10))) * 1000 : 3600 * 1000;
+  firebaseCertsCache = { certs, expiresAt: now + ttlMs };
+  return certs;
+}
+
+async function verifyFirebaseIdToken(req) {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (!/^Bearer\s+/i.test(authHeader)) return null;
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (header.alg !== 'RS256' || !header.kid) return null;
+
+    const certs = await getFirebaseSecureTokenCerts();
+    const cert = certs[header.kid];
+    if (!cert) return null;
+
+    const verifier = crypto.createVerify('RSA-SHA256');
+    verifier.update(`${parts[0]}.${parts[1]}`);
+    verifier.end();
+    if (!verifier.verify(cert, Buffer.from(parts[2], 'base64url'))) return null;
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.aud !== FIREBASE_PUBLIC_PROJECT_ID) return null;
+    if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PUBLIC_PROJECT_ID}`) return null;
+    if (!payload.sub || typeof payload.sub !== 'string' || payload.sub.length > 128) return null;
+    if (typeof payload.exp !== 'number' || payload.exp < nowSec) return null;
+    if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) return null;
+
+    return { uid: payload.sub, email: typeof payload.email === 'string' ? payload.email : '' };
+  } catch {
+    return null;
+  }
+}
+
+app.post('/api/referral/register', referralRateLimiter, async (req, res) => {
+  const verified = await verifyFirebaseIdToken(req);
+  if (!verified || !isSafeBrainKey(verified.uid)) {
+    return res.status(401).json({ success: false, error: 'Valid Firebase login required' });
+  }
+  await ensureZyroBrainLoaded();
+  const code = deriveZyroReferralCodeFromUid(verified.uid);
+  zyroBrainStore.referrals.codeOwners[code] = verified.uid;
+  await saveZyroBrainStore({ awaitRemote: true });
+  return res.json({
+    success: true,
+    code,
+    pendingCount: Number(zyroBrainStore.referrals.pendingRewards[verified.uid] || 0),
+    pendingCoins: Number(zyroBrainStore.referrals.pendingRewards[verified.uid] || 0) * ZYRO_REFERRAL_REWARD_COINS,
+    totalReferred: Number(zyroBrainStore.referrals.totalReferred[verified.uid] || 0),
+    brainStoreBackend: getBrainStoreBackend()
+  });
+});
+
+app.get('/api/referral/rewards', referralRateLimiter, async (req, res) => {
+  const verified = await verifyFirebaseIdToken(req);
+  if (!verified || !isSafeBrainKey(verified.uid)) {
+    return res.status(401).json({ success: false, error: 'Valid Firebase login required' });
+  }
+  await ensureZyroBrainLoaded();
+  const pendingCount = Number(zyroBrainStore.referrals.pendingRewards[verified.uid] || 0);
+  const totalReferred = Number(zyroBrainStore.referrals.totalReferred[verified.uid] || 0);
+  const claimed = Boolean(zyroBrainStore.referrals.claimedUsers[verified.uid]);
+  return res.json({
+    success: true,
+    code: deriveZyroReferralCodeFromUid(verified.uid),
+    claimed,
+    pendingCount,
+    pendingCoins: pendingCount * ZYRO_REFERRAL_REWARD_COINS,
+    totalReferred,
+    brainStoreBackend: getBrainStoreBackend()
+  });
+});
+
+app.post('/api/referral/claim', referralRateLimiter, async (req, res) => {
+  const verified = await verifyFirebaseIdToken(req);
+  if (!verified || !isSafeBrainKey(verified.uid)) {
+    return res.status(401).json({ success: false, error: 'Valid Firebase login required' });
+  }
+  const code = String(req.body?.code || '').trim().toUpperCase();
+  if (!/^ZYRO-[A-Z0-9]{4,12}$/.test(code) || !isSafeBrainKey(code)) {
+    return res.status(400).json({ success: false, error: 'Invalid referral code format' });
+  }
+
+  await ensureZyroBrainLoaded();
+  const myCode = deriveZyroReferralCodeFromUid(verified.uid);
+  if (code === myCode) {
+    return res.status(400).json({ success: false, error: 'Cannot use your own referral code' });
+  }
+  if (zyroBrainStore.referrals.claimedUsers[verified.uid]) {
+    return res.status(409).json({ success: false, error: 'Referral already claimed for this account' });
+  }
+
+  const inviterUid = zyroBrainStore.referrals.codeOwners[code] || '';
+  if (inviterUid && inviterUid === verified.uid) {
+    return res.status(400).json({ success: false, error: 'Cannot refer yourself' });
+  }
+
+  zyroBrainStore.referrals.claimedUsers[verified.uid] = {
+    byCode: code,
+    inviterUid: inviterUid && isSafeBrainKey(inviterUid) ? inviterUid : '',
+    claimedAt: new Date().toISOString()
+  };
+
+  let inviterCredited = false;
+  if (inviterUid && isSafeBrainKey(inviterUid)) {
+    zyroBrainStore.referrals.pendingRewards[inviterUid] = Math.min(500, Number(zyroBrainStore.referrals.pendingRewards[inviterUid] || 0) + 1);
+    zyroBrainStore.referrals.totalReferred[inviterUid] = Math.min(5000, Number(zyroBrainStore.referrals.totalReferred[inviterUid] || 0) + 1);
+    inviterCredited = true;
+  }
+
+  await saveZyroBrainStore({ awaitRemote: true });
+  return res.json({
+    success: true,
+    rewardCoins: ZYRO_REFERRAL_REWARD_COINS,
+    byCode: code,
+    inviterCredited,
+    persistent: getBrainStoreBackend() === 'firestore' || getBrainStoreBackend() === 'upstash_redis',
+    brainStoreBackend: getBrainStoreBackend()
+  });
+});
+
+app.post('/api/referral/claim-rewards', referralRateLimiter, async (req, res) => {
+  const verified = await verifyFirebaseIdToken(req);
+  if (!verified || !isSafeBrainKey(verified.uid)) {
+    return res.status(401).json({ success: false, error: 'Valid Firebase login required' });
+  }
+  await ensureZyroBrainLoaded();
+  const pendingCount = Math.max(0, Number(zyroBrainStore.referrals.pendingRewards[verified.uid] || 0));
+  if (pendingCount <= 0) {
+    return res.json({ success: true, claimedCount: 0, rewardCoins: 0 });
+  }
+  delete zyroBrainStore.referrals.pendingRewards[verified.uid];
+  await saveZyroBrainStore({ awaitRemote: true });
+  return res.json({
+    success: true,
+    claimedCount: pendingCount,
+    rewardCoins: pendingCount * ZYRO_REFERRAL_REWARD_COINS,
     brainStoreBackend: getBrainStoreBackend()
   });
 });

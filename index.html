@@ -5868,23 +5868,24 @@ img.logo-profile.zyro-header-logo {
 }
 .zai-img-watermark {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 0;
+  bottom: 0;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px 3px 4px;
-  border-radius: 999px;
-  background: rgba(5, 8, 20, 0.68);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(56, 189, 248, 0.34);
-  color: rgba(248, 250, 252, 0.92);
+  min-width: 128px;
+  justify-content: center;
+  padding: 5px 11px 4px 8px;
+  border-radius: 12px 0 0 0;
+  background: rgba(5, 8, 20, 0.97);
+  border-top: 1px solid rgba(56, 189, 248, 0.42);
+  border-left: 1px solid rgba(56, 189, 248, 0.42);
+  color: rgba(248, 250, 252, 0.96);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
   pointer-events: none;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  box-shadow: -2px -2px 12px rgba(0, 0, 0, 0.45);
 }
 .zai-img-watermark img {
   width: 14px;
@@ -5899,17 +5900,18 @@ img.logo-profile.zyro-header-logo {
 }
 .chat-lightbox-watermark {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
+  right: 0;
+  bottom: 0;
   display: none;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 4px 10px 4px 5px;
-  border-radius: 999px;
-  background: rgba(5, 8, 20, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(56, 189, 248, 0.38);
+  min-width: 148px;
+  padding: 6px 14px 5px 10px;
+  border-radius: 14px 0 0 0;
+  background: rgba(5, 8, 20, 0.97);
+  border-top: 1px solid rgba(56, 189, 248, 0.44);
+  border-left: 1px solid rgba(56, 189, 248, 0.44);
   color: #f8fafc;
   font-size: 11px;
   font-weight: 700;
@@ -34397,48 +34399,56 @@ async function stampZyroWatermarkOnBlobOrUrl(srcUrl){
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, w, h);
 
-        const scale = Math.max(0.8, Math.min(2.4, w / 512));
-        const padX = Math.round(14 * scale);
-        const padY = Math.round(14 * scale);
-        const iconSize = Math.round(20 * scale);
-        const fontSize = Math.round(13 * scale);
+        const scale = Math.max(0.85, Math.min(2.4, w / 512));
+        const iconSize = Math.round(18 * scale);
+        const fontSize = Math.round(12.5 * scale);
         const label = "Made with Zyro AI";
         ctx.font = "700 " + fontSize + "px system-ui, -apple-system, sans-serif";
         const textW = ctx.measureText(label).width;
-        const pillH = Math.round(30 * scale);
-        const pillW = Math.round(iconSize + textW + 22 * scale);
-        const px = w - pillW - padX;
-        const py = h - pillH - padY;
-        const r = pillH / 2;
+        const pillH = Math.max(Math.round(30 * scale), Math.round(h * 0.048));
+        const pillW = Math.max(Math.round(iconSize + textW + 26 * scale), Math.round(w * 0.24));
+        const px = w - pillW;
+        const py = h - pillH;
+        const r = Math.round(12 * scale);
 
         const finishDraw = (logoImg) => {
           ctx.save();
           ctx.beginPath();
           ctx.moveTo(px + r, py);
-          ctx.arcTo(px + pillW, py, px + pillW, py + pillH, r);
-          ctx.arcTo(px + pillW, py + pillH, px, py + pillH, r);
-          ctx.arcTo(px, py + pillH, px, py, r);
-          ctx.arcTo(px, py, px + pillW, py, r);
+          ctx.lineTo(w, py);
+          ctx.lineTo(w, h);
+          ctx.lineTo(px, h);
+          ctx.lineTo(px, py + r);
+          ctx.arcTo(px, py, px + r, py, r);
           ctx.closePath();
-          ctx.fillStyle = "rgba(5, 8, 20, 0.72)";
+          ctx.fillStyle = "rgba(5, 8, 20, 0.98)";
           ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(px, h);
+          ctx.lineTo(px, py + r);
+          ctx.arcTo(px, py, px + r, py, r);
+          ctx.lineTo(w, py);
           ctx.lineWidth = Math.max(1, 1.2 * scale);
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.48)";
           ctx.stroke();
+
+          const contentW = iconSize + (logoImg ? 7 * scale : 0) + textW;
+          const startX = px + Math.max(8 * scale, (pillW - contentW) / 2);
 
           if (logoImg) {
             ctx.save();
             ctx.beginPath();
-            ctx.arc(px + 6 * scale + iconSize / 2, py + pillH / 2, iconSize / 2, 0, Math.PI * 2);
+            ctx.arc(startX + iconSize / 2, py + pillH / 2, iconSize / 2, 0, Math.PI * 2);
             ctx.closePath();
             ctx.clip();
-            ctx.drawImage(logoImg, px + 6 * scale, py + (pillH - iconSize) / 2, iconSize, iconSize);
+            ctx.drawImage(logoImg, startX, py + (pillH - iconSize) / 2, iconSize, iconSize);
             ctx.restore();
           }
 
-          ctx.fillStyle = "rgba(248, 250, 252, 0.94)";
+          ctx.fillStyle = "rgba(248, 250, 252, 0.96)";
           ctx.textBaseline = "middle";
-          ctx.fillText(label, px + 11 * scale + (logoImg ? iconSize : 0), py + pillH / 2 + 0.5);
+          ctx.fillText(label, startX + (logoImg ? iconSize + 7 * scale : 0), py + pillH / 2 + 0.5);
           ctx.restore();
 
           canvas.toBlob((outBlob) => resolve(outBlob || null), "image/png");

@@ -8816,6 +8816,7 @@ body.dark .zyro-poll-footer {
       <div class="settings-nav-row" id="settingsPwaInstallRow" onclick="triggerZyroPwaInstall()" style="display:none"><span class="afc-ico">📲</span><span class="snr-label">Install Zyro Play App</span><span class="snr-value" style="color:#38bdf8;font-weight:800">Install</span><svg class="snr-chev"><use href="#i-chevron"></use></svg></div>
       <div class="settings-nav-row" data-settings-view="liked"><svg class="snr-ico"><use href="#i-heart"></use></svg><span class="snr-label">Liked Videos</span><span class="snr-value" id="statLikes">0</span><svg class="snr-chev"><use href="#i-chevron"></use></svg></div>
       <div class="settings-nav-row" data-settings-view="saved"><svg class="snr-ico"><use href="#i-bookmark"></use></svg><span class="snr-label">Saved Videos</span><span class="snr-value" id="statSaves">0</span><svg class="snr-chev"><use href="#i-chevron"></use></svg></div>
+      <div class="settings-nav-row" data-settings-view="watchHistory"><span class="afc-ico" style="font-size:17px">🕘</span><span class="snr-label">Watch History</span><span class="snr-value" id="statWatchHistory">0</span><svg class="snr-chev"><use href="#i-chevron"></use></svg></div>
       <div class="settings-nav-row" data-settings-view="mobile"><svg class="snr-ico"><use href="#i-phone"></use></svg><span class="snr-label">Mobile Verification</span><span class="snr-value" id="mobileVerifyStatus">Not verified</span><svg class="snr-chev"><use href="#i-chevron"></use></svg></div>
       <div class="settings-nav-row" id="settingsVerifyTickRow" onclick="openVerificationModal()">
   <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex-shrink:0">
@@ -8941,6 +8942,18 @@ body.dark .zyro-poll-footer {
 
       <div class="settings-subpage" id="subSaved" style="display:none">
         <div class="ig-posts-grid ig-video-grid" id="settingsSavedGrid"></div>
+      </div>
+
+      <div class="settings-subpage" id="subWatchHistory" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <div style="display:flex;gap:6px" id="watchHistoryFilterBar">
+            <button type="button" class="js-wh-filter" data-filter="all" onclick="setWatchHistoryFilter('all')" style="padding:5px 11px;border-radius:999px;border:1px solid rgba(56,189,248,0.45);background:rgba(56,189,248,0.18);color:#7dd3fc;font-size:12px;font-weight:700;cursor:pointer">All</button>
+            <button type="button" class="js-wh-filter" data-filter="video" onclick="setWatchHistoryFilter('video')" style="padding:5px 11px;border-radius:999px;border:1px solid rgba(148,163,184,0.28);background:transparent;color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer">Videos</button>
+            <button type="button" class="js-wh-filter" data-filter="reel" onclick="setWatchHistoryFilter('reel')" style="padding:5px 11px;border-radius:999px;border:1px solid rgba(148,163,184,0.28);background:transparent;color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer">Reels</button>
+          </div>
+          <button type="button" id="watchHistoryClearBtn" onclick="clearZyroWatchHistory()" style="padding:5px 10px;border-radius:9px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.1);color:#f87171;font-size:11.5px;font-weight:700;cursor:pointer">Clear All</button>
+        </div>
+        <div id="settingsWatchHistoryList" style="display:flex;flex-direction:column;gap:9px"></div>
       </div>
 
       <div class="settings-subpage" id="subMobile" style="display:none">
@@ -16613,6 +16626,12 @@ document.addEventListener("click",(e)=>{
   if(!vid) return;
   const img = thumb.querySelector("img");
   if(img && !thumb.getAttribute("data-original-img")) thumb.setAttribute("data-original-img", img.src);
+  if(typeof window.recordZyroWatchHistory === "function"){
+    const cardEl = thumb.closest(".video-card");
+    const vTitle = (cardEl?.querySelector("h3")?.textContent || img?.getAttribute("alt") || "Video").trim();
+    const vThumb = img?.src || thumb.getAttribute("data-original-img") || ("https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg");
+    window.recordZyroWatchHistory({ id: vid, type: "video", title: vTitle, thumb: vThumb });
+  }
   const iframe = document.createElement("iframe");
   iframe.src = "https://www.youtube.com/embed/"+vid+"?autoplay=1&rel=0";
   iframe.allow = "accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;web-share;fullscreen";
@@ -16776,6 +16795,15 @@ document.addEventListener("click",(e)=>{
       const newCount = window.incrementReelViews(r.vid);
       const viewsEl = document.getElementById("reelViewerViewsCount");
       if(viewsEl) viewsEl.textContent = window.formatViewsCount(newCount);
+    }
+    if(typeof window.recordZyroWatchHistory === "function" && (r.vid || r.videoUrl)){
+      window.recordZyroWatchHistory({
+        id: r.vid || r.videoUrl,
+        type: "reel",
+        title: r.title || "Reel",
+        thumb: r.thumb || (r.vid ? ("https://i.ytimg.com/vi/" + r.vid + "/hqdefault.jpg") : "zyro-z-logo-192.png"),
+        videoUrl: r.videoUrl || ""
+      });
     }
 
     // Synchronize 2026 Floating Side Actions
@@ -19880,23 +19908,27 @@ const RTC_ICE_SERVERS = {
   iceCandidatePoolSize: 10
 };
 
-let _zyroIceCache = { ts: 0, config: null };
+let _zyroIceCache = { ts: 0, uid: "", config: null };
 async function resolveZyroIceServers() {
+  const uid = (typeof currentUser !== "undefined" && currentUser && currentUser.uid) ? String(currentUser.uid) : "";
+  if (!uid) return RTC_ICE_SERVERS;
   const now = Date.now();
-  if (_zyroIceCache.config && (now - _zyroIceCache.ts) < 10 * 60 * 1000) {
+  if (_zyroIceCache.config && _zyroIceCache.uid === uid && (now - _zyroIceCache.ts) < 10 * 60 * 1000) {
     return _zyroIceCache.config;
   }
+  const authH = typeof getZyroAuthBearerHeader === "function" ? await getZyroAuthBearerHeader() : null;
+  if (!authH) return RTC_ICE_SERVERS;
   const ep = typeof getApiUrl === "function" ? getApiUrl("/api/rtc/ice-servers") : "/api/rtc/ice-servers";
   try {
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const t = controller ? setTimeout(() => { try { controller.abort(); } catch (e) {} }, 2500) : null;
-    const res = await fetch(ep, { signal: controller ? controller.signal : undefined }).catch(() => null);
+    const res = await fetch(ep, { headers: authH, signal: controller ? controller.signal : undefined }).catch(() => null);
     if (t) clearTimeout(t);
     if (res && res.ok) {
       const data = await res.json().catch(() => null);
       if (data && data.success && Array.isArray(data.iceServers) && data.iceServers.length) {
         const cfg = { iceServers: data.iceServers, iceCandidatePoolSize: 10 };
-        _zyroIceCache = { ts: now, config: cfg };
+        _zyroIceCache = { ts: now, uid, config: cfg };
         return cfg;
       }
     }
@@ -23246,13 +23278,14 @@ window.addEventListener("DOMContentLoaded",()=>{
   const pmb = document.getElementById("profileMenuBtn"); if(pmb) pmb.addEventListener("click", openSettings);
   const sbk = document.getElementById("settingsBack"); if(sbk) sbk.addEventListener("click", settingsGoHome);
 
-  const subTitles = {language:"🌐 Language", appearance:"🎨 Appearance", liked:"❤️ Liked Videos", saved:"🔖 Saved Videos", mobile:"📱 Mobile Verification", privacySafety:"🔒 Account privacy", passwordSecurity:"🔑 Password & Security", proDashboard:"📊 Professional dashboard", accountType:"⚙️ Account type and tools", privacy:"🔒 Privacy Policy", guidelines:"📜 Community Guidelines", terms:"📋 Terms & Conditions", help:"❓ Help", report:"🚩 Report", donate:"☕ Support & Donate", businessServices:"🌐 Business Services"};
+  const subTitles = {language:"🌐 Language", appearance:"🎨 Appearance", liked:"❤️ Liked Videos", saved:"🔖 Saved Videos", watchHistory:"🕘 Watch History", mobile:"📱 Mobile Verification", privacySafety:"🔒 Account privacy", passwordSecurity:"🔑 Password & Security", proDashboard:"📊 Professional dashboard", accountType:"⚙️ Account type and tools", privacy:"🔒 Privacy Policy", guidelines:"📜 Community Guidelines", terms:"📋 Terms & Conditions", help:"❓ Help", report:"🚩 Report", donate:"☕ Support & Donate", businessServices:"🌐 Business Services"};
   document.querySelectorAll("[data-settings-view]").forEach(row=>row.addEventListener("click", ()=>{
     const view = row.getAttribute("data-settings-view");
     if(view === "community"){ ov?.classList.remove("show"); openCommunity(); return; }
     if(view === "report"){ ov?.classList.remove("show"); openReportModal("general", "app", "UPComedyHub App"); return; }
     if(view === "liked"){ renderIgVideoGrid(Array.from(userLikedVideos), '<span class="ig-empty-icon"><svg class="ico" style="width:36px;height:36px"><use href="#i-heart"></use></svg></span>Abhi tak koi video like nahi kiya.', "settingsLikedGrid"); }
     if(view === "saved"){ renderIgVideoGrid(Array.from(userSavedVideos), '<span class="ig-empty-icon"><svg class="ico" style="width:36px;height:36px"><use href="#i-bookmark"></use></svg></span>Abhi tak koi video save nahi kiya.', "settingsSavedGrid"); }
+    if(view === "watchHistory"){ if(typeof window.renderZyroWatchHistory === "function") window.renderZyroWatchHistory(); }
     if(view === "privacySafety"){
       if(typeof loadBlockedAccountsList === "function") loadBlockedAccountsList();
     }
@@ -35714,9 +35747,151 @@ async function triggerZyroPwaInstall() {
 }
 window.triggerZyroPwaInstall = triggerZyroPwaInstall;
 
-// Initial sync for Persona badge + PWA Install row + Memory count
+// 6. Recently Watched Videos & Reels History (localStorage)
+const ZYRO_WATCH_HISTORY_KEY = "zyro_watch_history_v1";
+const ZYRO_WATCH_HISTORY_MAX = 50;
+let _watchHistoryFilter = "all";
+
+function loadZyroWatchHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ZYRO_WATCH_HISTORY_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter(x => x && x.id) : [];
+  } catch (e) {
+    return [];
+  }
+}
+function saveZyroWatchHistory(list) {
+  try {
+    localStorage.setItem(ZYRO_WATCH_HISTORY_KEY, JSON.stringify((list || []).slice(0, ZYRO_WATCH_HISTORY_MAX)));
+  } catch (e) {}
+  updateWatchHistoryBadge();
+}
+function updateWatchHistoryBadge() {
+  const el = document.getElementById("statWatchHistory");
+  if (el) el.textContent = String(loadZyroWatchHistory().length);
+}
+function recordZyroWatchHistory(item) {
+  if (!item || !item.id) return;
+  const id = String(item.id).trim();
+  if (!id) return;
+  const type = item.type === "reel" ? "reel" : "video";
+  const title = String(item.title || (type === "reel" ? "Reel" : "Video")).trim().slice(0, 120);
+  const thumb = String(item.thumb || "zyro-z-logo-192.png").trim();
+  const videoUrl = String(item.videoUrl || "").trim();
+  const list = loadZyroWatchHistory().filter(x => !(String(x.id) === id && x.type === type));
+  list.unshift({ id, type, title, thumb, videoUrl, watchedAt: Date.now() });
+  saveZyroWatchHistory(list);
+}
+function formatWatchHistoryTime(ts) {
+  const diff = Math.max(0, Date.now() - Number(ts || 0));
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Abhi";
+  if (mins < 60) return mins + "m pehle";
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + "h pehle";
+  const days = Math.floor(hrs / 24);
+  if (days === 1) return "Kal";
+  if (days < 30) return days + "d pehle";
+  return new Date(ts).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+function setWatchHistoryFilter(filter) {
+  _watchHistoryFilter = (filter === "video" || filter === "reel") ? filter : "all";
+  document.querySelectorAll(".js-wh-filter").forEach(btn => {
+    const active = btn.getAttribute("data-filter") === _watchHistoryFilter;
+    btn.style.borderColor = active ? "rgba(56,189,248,0.5)" : "rgba(148,163,184,0.28)";
+    btn.style.background = active ? "rgba(56,189,248,0.18)" : "transparent";
+    btn.style.color = active ? "#7dd3fc" : "#94a3b8";
+  });
+  renderZyroWatchHistory();
+}
+function renderZyroWatchHistory() {
+  const listEl = document.getElementById("settingsWatchHistoryList");
+  const clearBtn = document.getElementById("watchHistoryClearBtn");
+  const all = loadZyroWatchHistory();
+  updateWatchHistoryBadge();
+  if (clearBtn) clearBtn.style.display = all.length ? "inline-flex" : "none";
+  if (!listEl) return;
+  const items = _watchHistoryFilter === "all" ? all : all.filter(x => x.type === _watchHistoryFilter);
+  if (!items.length) {
+    const msg = _watchHistoryFilter === "reel"
+      ? "Abhi tak koi reel watch nahi ki gayi."
+      : (_watchHistoryFilter === "video" ? "Abhi tak koi video watch nahi ki gayi." : "Abhi tak koi video ya reel watch nahi ki gayi.");
+    listEl.innerHTML = '<div style="text-align:center;padding:28px 14px;color:#94a3b8;font-size:13px;border:1px dashed rgba(148,163,184,0.28);border-radius:14px">🕘<div style="margin-top:6px">' + msg + '</div></div>';
+    return;
+  }
+  listEl.innerHTML = items.map(it => {
+    const safeThumb = (/^(https?:\/\/|data:image\/)/i.test(it.thumb || "")) ? it.thumb : "zyro-z-logo-192.png";
+    const badgeBg = it.type === "reel" ? "rgba(168,85,247,0.22);color:#e9d5ff;border:1px solid rgba(168,85,247,0.4)" : "rgba(56,189,248,0.18);color:#7dd3fc;border:1px solid rgba(56,189,248,0.38)";
+    const badgeTxt = it.type === "reel" ? "Reel" : "Video";
+    return '<div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.18);cursor:pointer" data-wh-id="' + escapeAttr(it.id) + '" data-wh-type="' + escapeAttr(it.type) + '" data-wh-url="' + escapeAttr(it.videoUrl || "") + '" onclick="openWatchHistoryItem(this.dataset.whId, this.dataset.whType, this.dataset.whUrl)">' +
+      '<img src="' + escapeAttr(safeThumb) + '" onerror="this.src=\'zyro-z-logo-192.png\'" alt="" style="width:76px;height:48px;border-radius:9px;object-fit:cover;flex-shrink:0;background:#111">' +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-size:13px;font-weight:700;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(it.title || "Watched") + '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px;margin-top:4px">' +
+          '<span style="font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;' + badgeBg + '">' + badgeTxt + '</span>' +
+          '<span style="font-size:11px;color:#94a3b8">' + escapeHtml(formatWatchHistoryTime(it.watchedAt)) + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<button type="button" title="Remove" aria-label="Remove from history" data-wh-rm-id="' + escapeAttr(it.id) + '" data-wh-rm-type="' + escapeAttr(it.type) + '" onclick="event.stopPropagation();removeZyroWatchHistoryItem(this.dataset.whRmId, this.dataset.whRmType)" style="background:rgba(239,68,68,0.14);border:none;color:#f87171;width:28px;height:28px;border-radius:8px;cursor:pointer;font-weight:900;flex-shrink:0">×</button>' +
+    '</div>';
+  }).join("");
+}
+function removeZyroWatchHistoryItem(id, type) {
+  const next = loadZyroWatchHistory().filter(x => !(String(x.id) === String(id) && x.type === type));
+  saveZyroWatchHistory(next);
+  renderZyroWatchHistory();
+}
+async function clearZyroWatchHistory() {
+  const ok = await (typeof window.zyroConfirmDialog === "function"
+    ? window.zyroConfirmDialog({ title: "Clear Watch History?", message: "Saari recently watched videos aur reels history delete ho jayegi.", confirmText: "Clear All", cancelText: "Cancel", danger: true })
+    : Promise.resolve(true));
+  if (!ok) return;
+  saveZyroWatchHistory([]);
+  renderZyroWatchHistory();
+  showToast("🧹 Watch history clear ho gayi");
+}
+function openWatchHistoryItem(id, type, videoUrl) {
+  const ov = document.getElementById("settingsOverlay");
+  if (ov) ov.classList.remove("show");
+  if (type === "reel" && typeof window.openReelViewer === "function") {
+    switchTab("reels");
+    setTimeout(() => { window.openReelViewer(id); }, 120);
+    return;
+  }
+  const thumb = document.querySelector('.video-thumb[data-video-id="' + CSS.escape(String(id)) + '"]');
+  if (thumb) {
+    switchTab("home");
+    setTimeout(() => {
+      thumb.scrollIntoView({ behavior: "smooth", block: "center" });
+      thumb.click();
+    }, 150);
+    return;
+  }
+  if (videoUrl && /^https?:\/\//i.test(videoUrl)) {
+    const a = document.createElement("a");
+    a.href = videoUrl; a.target = "_blank"; a.rel = "noopener noreferrer";
+    document.body.appendChild(a); a.click(); a.remove();
+    return;
+  }
+  if (/^[a-zA-Z0-9_-]{6,15}$/.test(String(id))) {
+    const a = document.createElement("a");
+    a.href = "https://www.youtube.com/watch?v=" + encodeURIComponent(String(id));
+    a.target = "_blank"; a.rel = "noopener noreferrer";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+window.loadZyroWatchHistory = loadZyroWatchHistory;
+window.recordZyroWatchHistory = recordZyroWatchHistory;
+window.removeZyroWatchHistoryItem = removeZyroWatchHistoryItem;
+window.clearZyroWatchHistory = clearZyroWatchHistory;
+window.setWatchHistoryFilter = setWatchHistoryFilter;
+window.renderZyroWatchHistory = renderZyroWatchHistory;
+window.openWatchHistoryItem = openWatchHistoryItem;
+
+// Initial sync for Persona badge + PWA Install row + Memory count + Watch History badge
 syncZyroAIPersonaUI();
 updateZyroPwaInstallRow();
+updateWatchHistoryBadge();
 if (document.getElementById("settingsPushStatus") && "Notification" in window && Notification.permission === "granted") {
   document.getElementById("settingsPushStatus").textContent = "Allowed";
 }

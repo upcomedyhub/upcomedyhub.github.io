@@ -87,7 +87,7 @@ app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', origin);
   }
   res.header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key, Authorization');
   res.header('Access-Control-Expose-Headers', 'Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset');
 
   if (req.method === 'OPTIONS') {
@@ -1266,6 +1266,13 @@ const referralRateLimiter = createIpRateLimiter({
   windows: [
     { label: '1m', limit: 20, windowMs: 60 * 1000 },
     { label: '1d', limit: 80, windowMs: 24 * 60 * 60 * 1000 }
+  ]
+});
+const rtcIceRateLimiter = createIpRateLimiter({
+  name: 'rtc_ice',
+  windows: [
+    { label: '1m', limit: 20, windowMs: 60 * 1000 },
+    { label: '1d', limit: 200, windowMs: 24 * 60 * 60 * 1000 }
   ]
 });
 
@@ -4165,7 +4172,17 @@ const DEFAULT_PUBLIC_ICE_SERVERS = [
   { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
 ];
 
-app.get('/api/rtc/ice-servers', async (req, res) => {
+app.get('/api/rtc/ice-servers', rtcIceRateLimiter, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  const origin = String(req.headers.origin || '').trim();
+  if (origin && !isAllowedCorsOrigin(origin)) {
+    return res.status(403).json({ success: false, error: 'Origin not allowed' });
+  }
+  const verified = await verifyFirebaseIdToken(req);
+  if (!verified || !verified.uid) {
+    return res.status(401).json({ success: false, error: 'Valid Firebase login required' });
+  }
+
   const now = Date.now();
   if (_turnIceCache.servers && (now - _turnIceCache.ts) < 5 * 60 * 1000) {
     return res.json({ success: true, source: _turnIceCache.source, iceServers: _turnIceCache.servers });

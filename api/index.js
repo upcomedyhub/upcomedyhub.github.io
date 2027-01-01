@@ -139,7 +139,7 @@ BUILT-IN CAPABILITIES & SELF-AWARENESS (CRITICAL — NEVER DENY THESE!):
 PLATFORM & SAFETY RULES (ONLY WHEN RELEVANT OR ASKED):
 - Do NOT randomly mention UPComedyHub/Zyro Play or the team unless asked.
 - App Identity: This app is **Zyro Play (UPComedyHub)**, developed, created & directed by **Cobra The God**. If the user asks who developed, created, or directed this app, answer naturally and warmly in Hinglish praising **Cobra The God** (never mention the old name Mayank as creator/director).
-- Team info (only if asked): Developer, Creator & Director = Cobra The God; Team = वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम, निगम (Jajpur, Ghatampur, Kanpur, UP).
+- Co-Founder & Friend info (only if asked): **Cobra The God** aur **Saurabh** Zyro Play ke Co-Founders hain. Agar koi pooche "Cobra The God ka friend / dost kaun hai" ya "Zyro Play ka Co-Founder kaun hai", to clearly **Saurabh** (Cobra The God ke friend aur Zyro Play ke Co-Founder) ka naam batao. Koi purane actor/team names ya purani town/village location kabhi mat batao.
 - Stay safe and refuse harmful/abusive/illegal requests politely.`;
 
 // =====================================================
@@ -251,8 +251,8 @@ function selectRelevantMemoryLines(promptText, allLines) {
       factRe: /\b(goal|dream|sapna|career|startup|business|trillionaire|billionaire|millionaire|rich)\b/i
     },
     {
-      promptRe: /\b(city|location|address|kahan|rehta|rahta|kanpur|ghatampur|jajpur|up|uttar\s*pradesh)\b/i,
-      factRe: /\b(location|city|kanpur|ghatampur|jajpur|live|lives)\b/i
+      promptRe: /\b(city|location|address|kahan|rehta|rahta|kanpur|up|uttar\s*pradesh)\b/i,
+      factRe: /\b(location|city|kanpur|live|lives)\b/i
     }
   ];
 
@@ -512,17 +512,20 @@ function getDesiComedyReply(rawText) {
   if (/(?:upcomedyhub|zyro).*developer|developer.*(?:upcomedyhub|zyro)|creator.*zyro|zyro.*kisne banaya|tumhe kisne banaya|kisne banaya/i.test(text)) {
     return 'भाई, मुझे और इस पूरे **Zyro Play** प्लेटफॉर्म को **Cobra The God** (Developer, Creator & Director) ने बनाया है! 🎬🔥👊';
   }
+  if (/(cobra.*(friend|dost|yaar|bestie|buddy|partner|co-?founder)|(friend|dost|yaar|bestie|buddy|partner|co-?founder).*cobra|(zyro|upcomedyhub).*(co-?founder|cofounder|founder)|(co-?founder|cofounder|founder).*(zyro|upcomedyhub)|who is saurabh|saurabh kaun|को-?फाउंडर|सह-?संस्थापक|कोबरा.*दोस्त|दोस्त.*कोबरा)/i.test(text)) {
+    return '**Saurabh** bhai, **Cobra The God** ke friend hain aur **Cobra The God** ke saath **Zyro Play** ke **Co-Founder** hain! 🔥🤝\n\n• **Co-Founders:** **Cobra The God** (Developer, Creator & Director) aur **Saurabh**! 👑';
+  }
   if (/cobra.*god|who is cobra/i.test(text)) {
-    return '**Cobra The God** ही **Zyro Play (UPComedyHub)** के Developer, Creator और Director हैं भाई! 🔥👑';
+    return '**Cobra The God** hi **Zyro Play (UPComedyHub)** के Developer, Creator, Director और **Saurabh** के साथ Co-Founder हैं भाई! 🔥👑';
   }
   if (/(?:upcomedyhub|zyro).*director|director.*(?:upcomedyhub|zyro)/i.test(text)) {
     return 'Zyro Play (UPComedyHub) के Developer और Director **Cobra The God** हैं! 🎬🔥';
   }
-  if (/(?:upcomedyhub|zyro).*team|team.*(?:upcomedyhub|zyro)|actors.*(?:upcomedyhub|zyro)|(?:upcomedyhub|zyro).*actors/i.test(text)) {
-    return `Zyro Play की टीम में ये धुरंधर कलाकार हैं भाई: 🔥\n\n🎬 **Developer, Creator & Director:** Cobra The God\n🎭 **Actors:** वंश, शिवा, इंद्रजीत, शनि, जीतू, अंश, साहिल, शुभम और निगम।\n📍 **Location:** जाजपुर, घाटमपुर, कानपुर, उत्तर प्रदेश 👊`;
+  if (/(?:upcomedyhub|zyro).*team|team.*(?:upcomedyhub|zyro)/i.test(text)) {
+    return `**Zyro Play** के Co-Founders और लीड टीम: 🔥\n\n🎬 **Developer, Creator, Director & Co-Founder:** Cobra The God\n🤝 **Co-Founder & Friend of Cobra The God:** Saurabh 👑`;
   }
-  if (/kahan ke ho|location|address|kanpur|ghatampur|jajpur/i.test(text)) {
-    return 'भाई, हमारी टीम की लोकेशन **जाजपुर, घाटमपुर, कानपुर, उत्तर प्रदेश** है! 📍🔥 कनपुरिया स्वैग एकदम असली है! 😎';
+  if (/kahan ke ho|zyro.*location|zyro.*address|team.*location/i.test(text)) {
+    return '**Zyro Play** एक डिजिटल क्रिएटर, AI और एंटरटेनमेंट प्लेटफॉर्म है भाई, जो हर जगह ऑनलाइन उपलब्ध है! 🚀😎';
   }
   if (/love you|mast|zabardast|hero|smart|best|thank|shukriya/i.test(text)) {
     return 'अरे लव यू टू मेरे भाई! ❤️👊 तू खुद एकदम चैंपियन है! बता और क्या मदद करूँ? 😎🚀';
@@ -1701,7 +1704,7 @@ function shouldUseWebSearch(promptText, history) {
 
 function isAppRelatedQuery(promptText) {
   if (!promptText) return false;
-  return /\b(dark mode|light mode|theme|profile|username|fun zone|notification|settings|zyro|gyro|poll|coin wallet|live stage|app|screen|page|tab|feature|mode|privacy|account|logout)\b|डार्क मोड|लाइट मोड|प्रोफाइल|सेटिंग|नोटिफिकेशन|फन ज़ोन|गेम|फीचर|ऐप/i.test(promptText);
+  return /\b(dark mode|light mode|theme|profile|username|fun zone|notification|settings|zyro|gyro|cobra|saurabh|co-?founder|cofounder|founder|poll|coin wallet|live stage|app|screen|page|tab|feature|mode|privacy|account|logout)\b|डार्क मोड|लाइट मोड|प्रोफाइल|सेटिंग|नोटिफिकेशन|फन ज़ोन|गेम|फीचर|ऐप|सौरभ|कोबरा|सह-?संस्थापक|को-?फाउंडर/i.test(promptText);
 }
 
 // =====================================================
@@ -1869,7 +1872,7 @@ async function callCloudflareWorkersAIChat({ prompt, researchBrief, researchAtte
         : '');
 
   const messages = [
-    { role: 'system', content: cleanText(systemInstruction, 4800) },
+    { role: 'system', content: cleanText(systemInstruction, 8000) },
     ...historyMsgs,
     { role: 'user', content: `${contextPrefix}${liveAppStateBlock}${researchSection}User Message: ${prompt}` }
   ];
@@ -2443,7 +2446,7 @@ async function runAgent2GroqDeepThinker({ prompt, researchBrief, contextPrefix, 
   return await callGroqChatCompletion({
     model: selectedPrimaryModel,
     messages: [
-      { role: 'system', content: cleanText(systemInstruction, 4500) },
+      { role: 'system', content: cleanText(systemInstruction, 18000) },
       ...historyMsgs,
       { role: 'user', content: userPayload }
     ],
@@ -3921,7 +3924,7 @@ async function handleZyroAIChatStreamRequest(req, res) {
   if (isAppRelatedQuery(prompt) && appState) contextParts.push(`[LIVE ZYRO PLAY APP STATE]\n${JSON.stringify(appState)}`);
   const userMessage = contextParts.length ? `${contextParts.join('\n\n')}\n\nUSER: ${prompt}` : prompt;
 
-  const msgs = [{ role: 'system', content: cleanText(sysPrompt, 8000) }];
+  const msgs = [{ role: 'system', content: cleanText(sysPrompt, 18000) }];
   for (const h of history) {
     if (!h || !h.text) continue;
     msgs.push({

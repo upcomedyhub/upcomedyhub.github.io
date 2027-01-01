@@ -2,9 +2,9 @@
   "appName": "Zyro Play (Gyro Play / UPComedyHub)",
   "version": "4.0.0",
   "creator": "Cobra The God",
+  "coFounders": ["Cobra The God", "Saurabh"],
   "mainFriend": "Saurabh",
-  "actors": ["वंश (Vansh)", "शिवा (Shiva)", "इंद्रजीत (Indrajeet)", "शनि (Shani)", "जीतू (Jeetu)", "अंश (Ansh)", "साहिल (Sahil)", "शुभम (Shubham)", "निगम (Nigam)"],
-  "location": "जाजपुर, घाटमपुर, कानपुर, उत्तर प्रदेश",
+  "coFounderNote": "Zyro Play (UPComedyHub) ke Co-Founders Cobra The God aur Saurabh hain. Saurabh, Cobra The God ke friend (dost) aur Zyro Play ke Co-Founder hain.",
   "categories": {
     "Home": {
       "title": "Home Feed & Discovery",

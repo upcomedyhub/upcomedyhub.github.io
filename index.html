@@ -23764,7 +23764,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   updateRV();
 
   const glb = document.getElementById("googleLoginBtn");
-  if(glb) glb.addEventListener("click", async ()=>{ try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); showToast("✅ Login!"); }catch(e){ console.error(e); showToast("❌ "+(e.code||"Login failed")); } });
+  if(glb) glb.addEventListener("click", async ()=>{ try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); showToast("✅ Login!"); }catch(e){ if(e && e.code === "auth/unauthorized-domain"){ console.warn("Firebase unauthorized domain:", location.hostname); showToast("⚠️ Yeh domain Firebase Authorized Domains me add karein: " + location.hostname); } else { console.error(e); showToast("❌ "+(e.code||"Login failed")); } } });
   const lob = document.getElementById("logoutBtn");
   if(lob) lob.addEventListener("click", async ()=>{
     const handle = (currentUser && ((cachedCurrentUserProfile && cachedCurrentUserProfile.username) || currentUser.displayName)) || "user";
@@ -24195,7 +24195,7 @@ auth.onAuthStateChanged(async (user)=>{
   if(guestBtn) guestBtn.addEventListener('click', ()=> screen.classList.remove('show'));
   if(googleBtn) googleBtn.addEventListener('click', async ()=>{
     try{ setMsg('Google se login ho raha hai...', true); await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); screen.classList.remove('show'); showToast('✅ Login!'); }
-    catch(e){ console.error(e); setMsg('❌ '+(e.code||'Login failed')); }
+    catch(e){ if(e && e.code === 'auth/unauthorized-domain'){ console.warn('Firebase unauthorized domain:', location.hostname); setMsg('⚠️ Yeh domain Firebase Authorized Domains me add karein: ' + location.hostname); } else { console.error(e); setMsg('❌ '+(e.code||'Login failed')); } }
   });
   async function resolveEmail(idv){
     if(idv.indexOf('@') >= 0) return idv;
@@ -27067,7 +27067,13 @@ async function connectGoogleWorkspace(interactiveNotice){
           }
         }).catch((err) => {
           console.warn("Firebase Workspace OAuth popup error:", err);
-          if (interactiveNotice) showToast("❌ Google popup blocked ya cancel ho gaya");
+          if (interactiveNotice) {
+            if (err && err.code === "auth/unauthorized-domain") {
+              showToast("⚠️ Firebase Authorized Domains me add karein: " + location.hostname);
+            } else {
+              showToast("❌ Google popup blocked ya cancel ho gaya");
+            }
+          }
           resolve("");
         });
         return;

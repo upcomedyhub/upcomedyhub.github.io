@@ -17189,12 +17189,12 @@ async function sendReelToChat(oid, vid){
   const text = "🎬 Dekho ye reel! https://www.youtube.com/watch?v="+vid;
   try{
     const convRef = db.collection("conversations").doc(cid);
-    await convRef.collection("messages").add({senderId:currentUser.uid,text:text,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
     await convRef.set({members:[currentUser.uid,oid].sort(),lastMessage:text.slice(0,120),lastMessageType:"text",lastMessageAt:firebase.firestore.FieldValue.serverTimestamp(),lastSenderId:currentUser.uid},{merge:true});
-    await createNotification(oid,"message","💬 New message",(currentUser.displayName||"Someone")+" ne ek reel bheji",{conversationId:cid});
+    await convRef.collection("messages").add({senderId:currentUser.uid,text:text,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    try{ await createNotification(oid,"message","💬 New message",(currentUser.displayName||"Someone")+" ne ek reel bheji",{conversationId:cid}); }catch(ne){ console.warn("Reel notif warning:", ne); }
     showToast("✅ Reel chat me bhej di!");
     closeShareSheet();
-  }catch(e){ console.error(e); showToast("❌ Bhej nahi paye"); }
+  }catch(e){ console.error(e); showToast("❌ Bhej nahi paye" + (e && e.code ? " (" + e.code + ")" : "")); }
 }
 
 /* ---------- COMMENTS ---------- */
@@ -19006,19 +19006,40 @@ async function sendMessage(){
     if(typeof handleAIMessageSend === "function") return handleAIMessageSend();
   }
 
-  if(!currentUser || !currentConversationId || !currentChatFriend) return;
+  if(!currentUser){ showToast("⚠️ Pehle login karein"); return; }
+  if(!currentChatFriend || !currentChatFriend.uid){ showToast("⚠️ Chat select karein"); return; }
+  const cid = currentConversationId || pairId(currentUser.uid, currentChatFriend.uid);
+  currentConversationId = cid;
   const input = document.getElementById("chatInput");
-  const text = input.value.trim(); if(!text) return;
+  const text = input ? input.value.trim() : ""; if(!text) return;
+  const membersSorted = [currentUser.uid, currentChatFriend.uid].sort();
   try{
-    const convRef = db.collection("conversations").doc(currentConversationId);
+    const convRef = db.collection("conversations").doc(cid);
     const payload = {senderId:currentUser.uid,text:text,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
-    if(currentReplyTo) payload.replyTo = {id:currentReplyTo.id,text:currentReplyTo.text,senderId:currentReplyTo.senderId};
+    if(currentReplyTo && currentReplyTo.id){
+      payload.replyTo = {
+        id: String(currentReplyTo.id || ""),
+        text: String(currentReplyTo.text || "").slice(0, 300),
+        senderId: String(currentReplyTo.senderId || "")
+      };
+    }
+    // Ensure parent conversation exists with members BEFORE creating message so Firestore member rules always pass
+    await convRef.set({members:membersSorted,lastMessage:text.slice(0,120),lastMessageType:"text",lastMessageAt:firebase.firestore.FieldValue.serverTimestamp(),lastSenderId:currentUser.uid},{merge:true});
     await convRef.collection("messages").add(payload);
-    await convRef.set({members:[currentUser.uid,currentChatFriend.uid].sort(),lastMessage:text.slice(0,120),lastMessageType:"text",lastMessageAt:firebase.firestore.FieldValue.serverTimestamp(),lastSenderId:currentUser.uid},{merge:true});
     // Messages do NOT go to the video notification bell (bell is reserved for new videos)
     input.value = ""; input.style.height = "auto"; updateComposerButtons();
     cancelReply(); updateMessageBadge();
-  }catch(e){ console.error(e); showToast("❌ Send failed"); }
+  }catch(e){
+    console.error("DM sendMessage error:", e);
+    const code = e && e.code ? String(e.code) : "";
+    if(code === "permission-denied"){
+      showToast("❌ Send failed: Permission denied (Firestore rules publish karein)");
+    } else if(code === "unauthenticated"){
+      showToast("❌ Session expire ho gaya, dubara login karein");
+    } else {
+      showToast("❌ Send failed" + (code ? " (" + code + ")" : ""));
+    }
+  }
 }
 window.sendMessage = sendMessage;
 
@@ -19181,11 +19202,11 @@ async function sendImageFile(file){
   try{
     const dataUrl = await compressChatImage(file);
     const convRef = db.collection("conversations").doc(currentConversationId);
-    await convRef.collection("messages").add({senderId:currentUser.uid,text:"",mediaType:"image",mediaUrl:dataUrl,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
     await convRef.set({members:[currentUser.uid,currentChatFriend.uid].sort(),lastMessage:"📷 Photo",lastMessageType:"image",lastMessageAt:firebase.firestore.FieldValue.serverTimestamp(),lastSenderId:currentUser.uid},{merge:true});
-    await createNotification(currentChatFriend.uid,"message","💬 New message",(currentUser.displayName||"Someone")+" sent a photo",{conversationId:currentConversationId});
+    await convRef.collection("messages").add({senderId:currentUser.uid,text:"",mediaType:"image",mediaUrl:dataUrl,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    try{ await createNotification(currentChatFriend.uid,"message","💬 New message",(currentUser.displayName||"Someone")+" sent a photo",{conversationId:currentConversationId}); }catch(ne){ console.warn("Photo notif warning:", ne); }
     showToast("✅ Photo sent"); updateMessageBadge();
-  }catch(e){ console.error(e); showToast("❌ Photo failed"); }
+  }catch(e){ console.error(e); showToast("❌ Photo failed" + (e && e.code ? " (" + e.code + ")" : "")); }
 }
 
 /* ---------- VOICE MESSAGE (FIXED) ---------- */
@@ -19262,11 +19283,11 @@ async function stopRecording(send=true){
   const dataUrl = await new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
   try{
     const convRef = db.collection("conversations").doc(currentConversationId);
-    await convRef.collection("messages").add({senderId:currentUser.uid,text:"",mediaType:"voice",mediaUrl:dataUrl,mediaDuration:Math.max(1,duration),createdAt:firebase.firestore.FieldValue.serverTimestamp()});
     await convRef.set({members:[currentUser.uid,currentChatFriend.uid].sort(),lastMessage:"🎤 Voice message",lastMessageType:"voice",lastMessageAt:firebase.firestore.FieldValue.serverTimestamp(),lastSenderId:currentUser.uid},{merge:true});
-    await createNotification(currentChatFriend.uid,"message","💬 New message",(currentUser.displayName||"Someone")+" sent voice",{conversationId:currentConversationId});
+    await convRef.collection("messages").add({senderId:currentUser.uid,text:"",mediaType:"voice",mediaUrl:dataUrl,mediaDuration:Math.max(1,duration),createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    try{ await createNotification(currentChatFriend.uid,"message","💬 New message",(currentUser.displayName||"Someone")+" sent voice",{conversationId:currentConversationId}); }catch(ne){ console.warn("Voice notif warning:", ne); }
     showToast("✅ Voice sent"); updateMessageBadge();
-  }catch(e){ console.error(e); showToast("❌ Voice failed"); }
+  }catch(e){ console.error(e); showToast("❌ Voice failed" + (e && e.code ? " (" + e.code + ")" : "")); }
 }
 
 /* ---------- MESSAGE SEARCH OVERLAY ---------- */
